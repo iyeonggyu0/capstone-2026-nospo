@@ -1,5 +1,6 @@
 import { WikiImage } from './WikiImage'
 import { useState } from 'react'
+import { ExpandableDescription } from './ExpandableDescription'
 
 const tabs = [
   ['EVENT', '주요 행적'],
@@ -82,15 +83,24 @@ export const WikiPersonDetail = ({ entity, position, characters = [] }) => {
             {fields.map(([label, value]) => (
               <div className="flex gap-3.5" key={label}>
                 <dt className="w-14 shrink-0 text-caption text-text-secondary">{label}</dt>
-                <dd className="min-w-0 text-body font-medium break-words">{value}</dd>
+                <dd className="min-w-0 flex-1 text-body font-medium break-words">
+                  {label === '성향' ? (
+                    <ExpandableDescription>{value}</ExpandableDescription>
+                  ) : (
+                    value
+                  )}
+                </dd>
               </div>
             ))}
           </dl>
         )}
         {(profile.description || entity.description) && (
-          <p className="mt-3 text-label text-text-secondary">
+          <ExpandableDescription
+            key={profile.description || entity.description}
+            className="mt-3 text-label text-text-secondary"
+          >
             {profile.description || entity.description}
-          </p>
+          </ExpandableDescription>
         )}
       </div>
       <div className="mt-3 grid grid-cols-4" role="tablist" aria-label="인물 정보">

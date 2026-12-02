@@ -679,7 +679,7 @@ const WikiDetailPage = () => {
                               <GroupImage imageUrl={item.imageUrl} />
                               <span className="mt-2 block text-body font-medium">{item.name}</span>
                               {item.description && (
-                                <span className="mt-1 block text-caption text-text-secondary">
+                                <span className="mt-1 block truncate text-caption text-text-secondary">
                                   {item.description}
                                 </span>
                               )}
@@ -698,7 +698,7 @@ const WikiDetailPage = () => {
                                 <span className="block truncate text-body font-medium">
                                   {item.name}
                                 </span>
-                                <span className="block text-label leading-[1.125rem] text-text-secondary">
+                                <span className="block truncate text-label leading-[1.125rem] text-text-secondary">
                                   {item.description}
                                 </span>
                               </span>

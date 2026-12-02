@@ -2,6 +2,7 @@ import { WikiImage } from './WikiImage'
 import { useState } from 'react'
 import { DetailTabs } from '@/components/common-ui'
 import { isOrganizationRelation } from './organizationRelations'
+import { ExpandableDescription } from './ExpandableDescription'
 
 const options = [
   { value: 'members', label: '구성원' },
@@ -65,7 +66,12 @@ export const WikiOrganizationDetail = ({
         <div className="min-w-0">
           <h2 className="truncate text-headline font-bold">{entity.name}</h2>
           {entity.description && (
-            <p className="mt-2 text-label break-words text-text-secondary">{entity.description}</p>
+            <ExpandableDescription
+              key={entity.description}
+              className="mt-2 text-label text-text-secondary"
+            >
+              {entity.description}
+            </ExpandableDescription>
           )}
           {Array.isArray(entity.members) && (
             <p className="mt-2 text-label text-text-secondary">
