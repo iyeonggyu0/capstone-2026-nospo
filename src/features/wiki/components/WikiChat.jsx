@@ -4,6 +4,46 @@ import { faChevronDown, faPaperPlane } from '@fortawesome/free-solid-svg-icons'
 import { faMessage } from '@fortawesome/free-regular-svg-icons'
 import { questionTitle } from './chatTitle'
 
+/** 답변의 간단한 마크다운과 출처 식별자를 읽기 좋게 표시한다. */
+const ChatAnswer = ({ content = '' }) => {
+  const lines = content
+    .replace(/\s*\[[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\]/gi, '')
+    .split('\n')
+  const inline = (text) =>
+    text
+      .split(/(\*\*[^*]+\*\*)/g)
+      .map((part, index) =>
+        part.startsWith('**') && part.endsWith('**') ? (
+          <strong key={index}>{part.slice(2, -2)}</strong>
+        ) : (
+          part
+        ),
+      )
+
+  return (
+    <div className="wiki-chat-answer">
+      {lines.map((line, index) => {
+        if (!line.trim()) return null
+        const heading = line.match(/^#{1,6}\s+(.+)/)
+        if (heading)
+          return (
+            <p className="wiki-chat-answer-heading" key={index}>
+              {inline(heading[1])}
+            </p>
+          )
+        const item = line.match(/^\s*[-*]\s+(.+)/)
+        if (item)
+          return (
+            <p className="wiki-chat-answer-item" key={index}>
+              {inline(item[1])}
+            </p>
+          )
+        return <p key={index}>{inline(line)}</p>
+      })}
+    </div>
+  )
+}
+
 /** 위키 화면 위에서 질문 입력과 대화 내용을 표시한다. */
 export const WikiChat = ({
   mode,
@@ -93,7 +133,11 @@ export const WikiChat = ({
                       key={message.messageId ?? index}
                       className={`wiki-chat-message ${message.role?.toUpperCase() === 'USER' ? 'is-user' : 'is-assistant'}`}
                     >
-                      {message.content}
+                      {message.role?.toUpperCase() === 'USER' ? (
+                        message.content
+                      ) : (
+                        <ChatAnswer content={message.content} />
+                      )}
                     </div>
                   ))}
                   {busy && !loading && (
