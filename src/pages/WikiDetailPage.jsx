@@ -37,6 +37,7 @@ import {
 } from '@/features/wiki/components/WikiEntitySkeleton'
 import { sortCharactersByRole } from '@/features/wiki/sortCharacters'
 import { WikiChat } from '@/features/wiki/components/WikiChat'
+import { isChatHistorySafe } from '@/features/wiki/chatHistory'
 import '@/features/wiki/components/wiki-chat.css'
 
 const samples = { characters: previewPersonResponse, organizations: previewGroupResponse }
@@ -72,8 +73,26 @@ const WikiDetailPage = () => {
   const [chatHistoryAttempt, setChatHistoryAttempt] = useState(0)
   const [chatError, setChatError] = useState('')
   const [chatRetryable, setChatRetryable] = useState(false)
+  const shelf = useQuery({
+    queryKey: ['wiki', 'book', bookId],
+    queryFn: ({ signal }) => getShelfBook(bookId, signal),
+    enabled: !preview,
+    retry: false,
+  })
+  const book = preview ? (state?.book ?? { title: '애주가의 절주 일기' }) : shelf.data?.book
+  const position = preview ? previewPosition : shelf.data?.currentPosition
+  const positionUnit = position?.unit
+  const positionValue = position?.value
   useEffect(() => {
-    if (preview || !bookId) return undefined
+    if (
+      preview ||
+      !bookId ||
+      !positionUnit ||
+      !Number.isFinite(positionValue) ||
+      shelf.isFetching ||
+      shelf.isError
+    )
+      return undefined
     let active = true
     const generation = chatGeneration.current
     const loadHistory = async () => {
@@ -90,7 +109,10 @@ const WikiDetailPage = () => {
             if (result.hasNext && !cursor) throw new Error('INVALID_MESSAGE_CURSOR')
           } while (cursor)
           if (!active || generation !== chatGeneration.current) return
-          if (all.some((message) => message.role?.toUpperCase() === 'USER')) {
+          if (
+            isChatHistorySafe(all, { unit: positionUnit, value: positionValue }) &&
+            all.some((message) => message.role?.toUpperCase() === 'USER')
+          ) {
             setMessages(all)
             setConversationId(latest.conversationId)
             setConversationTitle(latest.title?.trim() || '')
@@ -109,15 +131,15 @@ const WikiDetailPage = () => {
     return () => {
       active = false
     }
-  }, [bookId, preview, chatHistoryAttempt])
-  const shelf = useQuery({
-    queryKey: ['wiki', 'book', bookId],
-    queryFn: ({ signal }) => getShelfBook(bookId, signal),
-    enabled: !preview,
-    retry: false,
-  })
-  const book = preview ? (state?.book ?? { title: '애주가의 절주 일기' }) : shelf.data?.book
-  const position = preview ? previewPosition : shelf.data?.currentPosition
+  }, [
+    bookId,
+    preview,
+    chatHistoryAttempt,
+    positionUnit,
+    positionValue,
+    shelf.isFetching,
+    shelf.isError,
+  ])
   const bookDetail = useQuery({
     queryKey: ['book', bookId],
     queryFn: ({ signal }) => getBook(bookId, signal),
