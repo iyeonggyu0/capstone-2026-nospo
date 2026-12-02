@@ -8,6 +8,7 @@ import {
   getWikiDraft,
   planWikiImport,
   planWikiRelations,
+  uploadWikiDraftAsset,
 } from '@/features/wiki'
 
 const example = JSON.stringify(
@@ -19,6 +20,7 @@ const example = JSON.stringify(
       gender: '남성',
       role: '조연',
       personality: '차분하다',
+      imageAssetId: null,
       description: '첫 등장 시점의 정보',
       profiles: [{ at: 20, description: '20화부터 공개할 정보' }],
       events: [{ at: 5, content: '5화에 발생한 사건' }],
@@ -68,6 +70,8 @@ const DevAdminPage = () => {
   const [tasks, setTasks] = useState([])
   const [relationInput, setRelationInput] = useState(relationExample)
   const [relationTasks, setRelationTasks] = useState([])
+  const [imageFiles, setImageFiles] = useState([])
+  const [imageResults, setImageResults] = useState([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -97,6 +101,54 @@ const DevAdminPage = () => {
       setDraft(result.data)
     } catch {
       setError('초안을 열지 못했어요. 초안 ID와 로그인 상태를 확인해 주세요.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  /** 초안 버전을 매번 이어 받아 여러 이미지를 순서대로 올리고 성공 결과를 보존한다. */
+  const uploadImages = async () => {
+    setBusy(true)
+    setError('')
+    setNotice('')
+    setTasks([])
+    setRelationTasks([])
+    let completed = 0
+    try {
+      const current = await getWikiDraft(draftId.trim())
+      if (current.data?.status !== 'DRAFT') throw new Error('편집 가능한 초안만 사용할 수 있어요.')
+      if (!current.etag) throw new Error('초안 버전을 확인하지 못했어요.')
+      let tag = current.etag
+      for (const item of imageFiles) {
+        const result = await uploadWikiDraftAsset({
+          draftId: draftId.trim(),
+          file: item.file,
+          etag: tag,
+        })
+        const assetId = result.data?.assetId
+        if (assetId) {
+          setImageResults((values) => [
+            ...values,
+            { filename: item.file.name, imageAssetId: assetId },
+          ])
+        }
+        // 응답을 받은 파일은 재시도하지 않아 중복 업로드를 막는다.
+        setImageFiles((values) => values.filter((value) => value.key !== item.key))
+        completed += 1
+        if (!assetId || !result.etag)
+          throw new Error(
+            `${item.file.name}: 업로드 응답에 이미지 ID 또는 초안 버전이 없어요. 초안을 확인해 주세요.`,
+          )
+        tag = result.etag
+        setNotice(`이미지 ${completed} / ${imageFiles.length}개 업로드 완료`)
+      }
+      const updated = await getWikiDraft(draftId.trim())
+      setDraft(updated.data)
+      setNotice(`이미지 ${completed}개를 업로드했어요. 파일명과 이미지 ID를 복사해 전달해 주세요.`)
+    } catch (err) {
+      setError(
+        `이미지 ${completed}개 업로드 후 중단됐어요. ${err.response?.status === 412 ? '초안 버전이 변경됐습니다. 다시 시도해 주세요.' : err.response?.data?.error?.message || err.message || '업로드에 실패했습니다.'} 응답이 끊긴 경우 마지막 파일이 이미 저장됐을 수 있으니 재시도 전에 초안을 확인해 주세요.`,
+      )
     } finally {
       setBusy(false)
     }
@@ -272,12 +324,15 @@ const DevAdminPage = () => {
           내 초안
           <select
             className={`${field} mt-1`}
+            disabled={busy}
             value={draftId}
             onChange={(e) => {
               setDraftId(e.target.value)
               setDraft(null)
               setTasks([])
               setRelationTasks([])
+              setImageFiles([])
+              setImageResults([])
             }}
           >
             <option value="">초안 선택 또는 아래에 ID 입력</option>
@@ -299,12 +354,15 @@ const DevAdminPage = () => {
             초안 ID
             <input
               className={`${field} mt-1`}
+              disabled={busy}
               value={draftId}
               onChange={(e) => {
                 setDraftId(e.target.value)
                 setDraft(null)
                 setTasks([])
                 setRelationTasks([])
+                setImageFiles([])
+                setImageResults([])
               }}
               required
             />
@@ -330,6 +388,76 @@ const DevAdminPage = () => {
             >
               일반 편집 화면 열기
             </Link>
+          </div>
+        )}
+      </section>
+      <section
+        className="space-y-3 rounded-xl border border-border p-4"
+        aria-labelledby="images-heading"
+      >
+        <h2 id="images-heading" className="text-title font-bold">
+          1-1. 이미지 업로드
+        </h2>
+        <p className="text-caption text-text-secondary">
+          초안을 열고 인물 또는 단체의 이름으로 저장한 이미지 여러 장을 선택해 주세요. 업로드 결과의
+          파일명과 imageAssetId를 전달하면 2번 JSON에 연결할 수 있습니다. 이미지는 이 초안에
+          저장되며, 인물별 파일명을 다르게 지정해 주세요. 이미 등록한 대상의 기존 프로필 이미지는
+          2번에서 자동 교체되지 않습니다.
+        </p>
+        <label className="block text-label">
+          이미지 파일 선택
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={!draft || busy}
+            className={`${field} mt-1`}
+            onChange={(e) => {
+              setImageFiles(
+                Array.from(e.target.files, (file) => ({ key: crypto.randomUUID(), file })),
+              )
+              e.target.value = ''
+            }}
+          />
+        </label>
+        {imageFiles.length > 0 && (
+          <p className="text-caption text-text-secondary">
+            선택됨: {imageFiles.map((item) => item.file.name).join(', ')}
+          </p>
+        )}
+        <button
+          type="button"
+          disabled={!draft || busy || !imageFiles.length}
+          onClick={uploadImages}
+          className="rounded-lg bg-teal-strong px-4 py-2 text-label font-bold text-white disabled:opacity-50"
+        >
+          {busy ? '처리 중...' : `선택한 이미지 ${imageFiles.length}개 업로드`}
+        </button>
+        {imageResults.length > 0 && (
+          <div className="space-y-2">
+            <label className="block text-label">
+              업로드 결과 · 복사해서 전달해 주세요
+              <textarea
+                readOnly
+                className={`${field} mt-1 min-h-40 font-mono text-caption`}
+                value={JSON.stringify(imageResults, null, 2)}
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+            <button
+              type="button"
+              className="rounded-lg bg-control-neutral px-4 py-2 text-label font-bold"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(JSON.stringify(imageResults, null, 2))
+                  setNotice('업로드 결과를 복사했어요.')
+                } catch {
+                  setError('자동 복사하지 못했어요. 결과 칸을 선택해 직접 복사해 주세요.')
+                }
+              }}
+            >
+              결과 복사
+            </button>
           </div>
         )}
       </section>
