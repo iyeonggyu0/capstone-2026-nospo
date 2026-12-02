@@ -297,8 +297,12 @@ const WikiDraftPage = () => {
       await submitWikiDraft({ draftId, etag, idempotencyKey: submissionKey.current })
       invalidateSubmissionQueries()
       setDone(true)
-    } catch {
-      setError('검수 제출에 실패했어요. 초안 내용을 확인한 후 다시 시도해 주세요.')
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.code === 'POSITION_EXCEEDS_CURRENT'
+          ? '초안 작성 지점이 현재 독서 진도보다 높아요. 서재에서 현재 독서 진도를 확인한 후 다시 제출해 주세요.'
+          : '검수 제출에 실패했어요. 초안 내용을 확인한 후 다시 시도해 주세요.',
+      )
     } finally {
       setBusy(false)
     }

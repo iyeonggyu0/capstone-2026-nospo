@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { planWikiImport } from './adminImport'
+import { planWikiImport, planWikiRelations } from './adminImport'
 
 it('새 대상과 프로필·행적을 순서대로 만들고 범위 밖 입력을 거부한다', () => {
   const draft = {
@@ -28,6 +28,48 @@ it('새 대상과 프로필·행적을 순서대로 만들고 범위 밖 입력�
   })
   expect(() =>
     planWikiImport(draft, [{ ...input[0], events: [{ at: 101, content: '미래' }] }]),
+  ).toThrow()
+})
+
+it('저장된 대상을 관계로 연결하고 중복·시점 오류를 검증하며 재시도한다', () => {
+  const point = (value) => ({ unit: 'EPISODE', value })
+  const draft = {
+    status: 'DRAFT',
+    position: point(100),
+    characters: [
+      { entityId: 'a', firstRevealAt: point(1), profiles: [{ name: '인물' }] },
+      { entityId: 'b', firstRevealAt: point(5), profiles: [{ name: '친구' }] },
+    ],
+    organizations: [{ entityId: 'c', firstRevealAt: point(10), profiles: [{ name: '단체' }] }],
+    relations: [],
+  }
+  const input = [
+    {
+      from: { type: 'character', name: '인물' },
+      to: { type: 'character', name: '친구' },
+      type: 'FRIENDLY',
+      at: 5,
+    },
+    {
+      from: { type: 'character', name: '인물' },
+      to: { type: 'organization', name: '단체' },
+      type: 'AFFILIATION',
+      at: 10,
+    },
+  ]
+  const plan = planWikiRelations(draft, input)
+  expect(plan[1].body).toMatchObject({
+    from: { type: 'CHARACTER', id: 'a' },
+    to: { type: 'ORGANIZATION', id: 'c' },
+    sourcePosition: point(10),
+  })
+  expect(planWikiRelations({ ...draft, relations: [plan[0].body] }, input)).toHaveLength(1)
+  expect(() => planWikiRelations(draft, [{ ...input[1], at: 9 }])).toThrow()
+  expect(() =>
+    planWikiRelations(draft, [input[0], { ...input[0], from: input[0].to, to: input[0].from }]),
+  ).toThrow()
+  expect(() =>
+    planWikiRelations(draft, [{ ...input[1], from: input[1].to, to: input[1].from }]),
   ).toThrow()
 })
 

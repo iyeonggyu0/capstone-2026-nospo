@@ -62,7 +62,7 @@ export { WikiEmptyStateDialog } from './components/WikiEmptyStateDialog'
 export { WikiCharacterImagePicker } from './components/WikiCharacterImagePicker'
 export { WikiOrganizationDetail } from './components/WikiOrganizationDetail'
 export { DraftImage, WikiDraftDetail } from './components/WikiDraftDetail'
-export { planWikiImport } from './adminImport'
+export { planWikiImport, planWikiRelations } from './adminImport'
 export { GroupImage } from './components/GroupCard'
 
 export { RelationshipMap } from './components/RelationshipMap'

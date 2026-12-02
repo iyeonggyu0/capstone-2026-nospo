@@ -129,3 +129,72 @@ export const planWikiImport = (draft, input) => {
   }
   return tasks
 }
+
+/** 저장된 초안의 이름을 ID로 변환하고 중복을 확인해 관계 작업을 만든다. */
+export const planWikiRelations = (draft, input) => {
+  if (draft.status !== 'DRAFT') throw new Error('편집 가능한 초안만 사용할 수 있습니다.')
+  if (!Array.isArray(input) || !input.length) throw new Error('관계를 배열로 입력해 주세요.')
+  const kinds = { character: 'characters', organization: 'organizations' }
+  const types = ['FRIENDLY', 'HOSTILE', 'NEUTRAL', 'AFFILIATION']
+  const seen = new Set()
+  const resolve = (ref) => {
+    if (!ref || !kinds[ref.type] || typeof ref.name !== 'string' || !ref.name.trim())
+      throw new Error('대상에는 type과 name을 입력해 주세요.')
+    const found = (draft[kinds[ref.type]] ?? []).filter((entity) =>
+      entity.profiles?.some((profile) => profile.name === ref.name.trim()),
+    )
+    if (found.length !== 1) throw new Error(`${ref.name}: 저장된 대상이 없거나 이름이 중복됩니다.`)
+    if (!found[0].entityId) throw new Error(`${ref.name}: 대상 ID를 확인하지 못했어요.`)
+    return found[0]
+  }
+  return input.flatMap((item) => {
+    if (!item || !types.includes(item.type)) throw new Error('관계 유형을 확인해 주세요.')
+    const from = resolve(item.from)
+    const to = resolve(item.to)
+    if (from.entityId === to.entityId) throw new Error('자기 자신과 관계를 만들 수 없습니다.')
+    if (
+      item.type === 'AFFILIATION'
+        ? item.from.type !== 'character' || item.to.type !== 'organization'
+        : item.from.type !== item.to.type
+    )
+      throw new Error('소속은 인물에서 단체로, 나머지 관계는 같은 종류끼리 연결해 주세요.')
+    const min = Math.max(from.firstRevealAt?.value ?? 0, to.firstRevealAt?.value ?? 0)
+    if (!Number.isInteger(item.at) || item.at < min || item.at > draft.position.value)
+      throw new Error(`관계 공개 지점은 ${min}부터 ${draft.position.value}까지의 정수여야 합니다.`)
+    if (item.description != null && typeof item.description !== 'string')
+      throw new Error('관계 설명은 문자열이어야 합니다.')
+    const pair = [from.entityId, to.entityId].sort().join(':')
+    if (seen.has(pair)) throw new Error(`${item.from.name} / ${item.to.name}: 관계가 중복됩니다.`)
+    seen.add(pair)
+    const existing = (draft.relations ?? []).find(
+      (relation) =>
+        (relation.from?.id === from.entityId && relation.to?.id === to.entityId) ||
+        (relation.from?.id === to.entityId && relation.to?.id === from.entityId),
+    )
+    const point = { unit: draft.position.unit, value: item.at }
+    const body = {
+      from: { type: item.from.type.toUpperCase(), id: from.entityId },
+      to: { type: item.to.type.toUpperCase(), id: to.entityId },
+      type: item.type,
+      description: item.description?.trim() ?? '',
+      revealAt: point,
+      sourcePosition: point,
+      events: [],
+    }
+    if (existing) {
+      if (
+        existing.from?.id === body.from.id &&
+        existing.to?.id === body.to.id &&
+        existing.type === body.type &&
+        (existing.description ?? '') === body.description &&
+        existing.revealAt?.value === point.value &&
+        existing.revealAt?.unit === point.unit
+      )
+        return []
+      throw new Error(
+        `${item.from.name} / ${item.to.name}: 기존 관계가 다릅니다. 일반 편집 화면에서 확인해 주세요.`,
+      )
+    }
+    return [{ label: `${item.from.name} → ${item.to.name} · ${item.type} · ${item.at}`, body }]
+  })
+}
