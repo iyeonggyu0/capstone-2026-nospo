@@ -14,6 +14,25 @@ const base = {
   error: '',
 }
 
+it('답변의 서식을 표시하고 출처 UUID는 숨기며 사용자 입력은 그대로 둔다', () => {
+  const citation = '[d8b855bc-2b4e-4f5d-8969-c02dcef1df82]'
+  const html = renderToStaticMarkup(
+    <WikiChat
+      {...base}
+      mode="conversation"
+      messages={[
+        { role: 'USER', content: `**질문** ${citation}` },
+        { role: 'ASSISTANT', content: `소개\n\n### 등장인물\n- **서호윤** — 주인공 ${citation}` },
+      ]}
+    />,
+  )
+  expect(html).toContain('<strong>서호윤</strong>')
+  expect(html).toContain('wiki-chat-answer-heading')
+  expect(html).toContain('wiki-chat-answer-item')
+  expect(html.match(/d8b855bc-2b4e-4f5d-8969-c02dcef1df82/g)).toHaveLength(1)
+  expect(html).toContain('**질문**')
+})
+
 it('닫힌 상태, 가로 입력 상태, 대화 상태를 각각 표시한다', () => {
   expect(renderToStaticMarkup(<WikiChat {...base} mode="closed" />)).toContain('AI 질문 열기')
   const composer = renderToStaticMarkup(<WikiChat {...base} mode="compose" />)
