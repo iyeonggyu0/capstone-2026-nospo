@@ -1,16 +1,33 @@
 import { apiClient } from '@/lib/api-client'
+import { kakaoAuthorizeUrl } from '@/lib/kakao-url'
 
 /** 마이페이지의 회원 정보와 개인 활동을 조회한다. */
 export const myApi = {
   member: async (signal) => (await apiClient.get('/v1/me', { signal })).data.data,
   updateNickname: async (nickname) =>
     (await apiClient.patch('/v1/me/nickname', { nickname })).data.data,
-  reauthenticate: async (password) =>
+  reauthenticate: async (password, purpose = 'CHANGE_EMAIL') =>
     (
       await apiClient.post(
         '/v1/me/reauth/password',
-        { password, purpose: 'CHANGE_EMAIL' },
+        { password, purpose },
         { _skipAuthRefresh: true },
+      )
+    ).data.data,
+  startKakaoLink: async (reauthProof) => {
+    const url = new URL(kakaoAuthorizeUrl())
+    url.pathname = url.pathname.replace(
+      '/auth/kakao/authorize',
+      '/me/login-methods/kakao/authorization',
+    )
+    return (await apiClient.post(url.toString(), { reauthProof })).data.data
+  },
+  finishKakaoLink: async (linkProof, key) =>
+    (
+      await apiClient.post(
+        '/v1/me/login-methods/kakao',
+        { linkProof },
+        { headers: { 'Idempotency-Key': key } },
       )
     ).data.data,
   sendEmailChange: async (newEmail, reauthProof) =>

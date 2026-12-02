@@ -21,19 +21,25 @@ const WikiRegisterGroupPage = () => {
   /** 유형 칩에서 `인물`을 고르면 읽은 도서·진도를 그대로 넘겨 인물 등록 화면으로 이동한다. */
   const handleCategoryChange = (value) => {
     if (value === 'person') {
-      navigate(getPersonRegisterPath(context.bookId), { state: navigationState })
+      navigate(
+        `${getPersonRegisterPath(context.bookId)}${import.meta.env.DEV && searchParams.has('preview') ? (context.bookId ? '&preview' : '?preview') : ''}`,
+        { state: navigationState },
+      )
     }
   }
 
   return (
     <GroupListContainer
       detailState={navigationState}
-      editionId={context.bookId}
+      editionId={
+        import.meta.env.DEV && searchParams.has('preview') ? 'preview-book' : context.bookId
+      }
       mode={searchParams.get('mode')}
       onCategoryChange={handleCategoryChange}
       onLeave={() => navigate(-1)}
       onSubmitted={(result) => navigate(getReviewProgressPath(result?.proposalId))}
       position={context.position}
+      preview={searchParams.has('preview')}
       wikiMode={context.wikiMode}
     />
   )

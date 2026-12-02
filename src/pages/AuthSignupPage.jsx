@@ -8,11 +8,27 @@ import { validateFields } from '@/components/validateFields'
 import { TermsView } from '@/components/TermsView'
 import { ROUTES } from '@/constants/routes'
 import { authApi, authError, confirmSignupEmail, isAuthMock, useAuth } from '@/features/auth'
+import { clearKakaoSignup, readKakaoSignup } from '@/features/auth/kakaoSignup'
+import {
+  clearSignupDraft,
+  formatPhone,
+  readSignupDraft,
+  saveSignupDraft,
+} from '@/features/auth/signupDraft'
 
 /** 이메일 인증과 약관 동의를 거쳐 일반 회원으로 가입한다. */
 const AuthSignupPage = () => {
   const navigate = useNavigate()
   const setSession = useAuth((state) => state.setSession)
+  const [kakao, setKakao] = useState(readKakaoSignup)
+  const [kakaoContext, setKakaoContext] = useState(null)
+  const [draft] = useState(readSignupDraft)
+  const [nickname, setNickname] = useState(() =>
+    typeof draft.nickname === 'string' ? draft.nickname : '',
+  )
+  const [phone, setPhone] = useState(() =>
+    formatPhone(typeof draft.phone === 'string' ? draft.phone : ''),
+  )
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [notice, setNotice] = useState('')
@@ -30,6 +46,37 @@ const AuthSignupPage = () => {
   const callbackToken = useRef(null)
   const [retryVerification, setRetryVerification] = useState(false)
   const mismatch = confirmation.length > 0 && password !== confirmation
+
+  useEffect(() => {
+    if (!kakao) return
+    let active = true
+    authApi
+      .kakaoContext(kakao.signupProof)
+      .then((data) => {
+        if (!active) return
+        setKakaoContext(data)
+        if (data.emailVerified && data.email) setEmail(data.email)
+      })
+      .catch((error) => {
+        if (active) setNotice(authError(error))
+      })
+    return () => {
+      active = false
+    }
+  }, [kakao])
+
+  const updatePhone = (input, value, cursor) => {
+    const digitCount = value.slice(0, cursor).replace(/\D/g, '').length
+    const formatted = formatPhone(value)
+    setPhone(formatted)
+    let position = 0
+    let seen = 0
+    while (position < formatted.length && seen < digitCount) {
+      if (/\d/.test(formatted[position])) seen += 1
+      position += 1
+    }
+    requestAnimationFrame(() => input.setSelectionRange(position, position))
+  }
 
   useEffect(() => {
     let active = true
@@ -74,7 +121,9 @@ const AuthSignupPage = () => {
   }
 
   useEffect(() => {
-    const token = new URLSearchParams(window.location.search).get('token')
+    const token =
+      new URLSearchParams(window.location.hash.slice(1)).get('token') ||
+      new URLSearchParams(window.location.search).get('token')
     if (!token || callbackToken.current === token) return
     callbackToken.current = token
     Promise.resolve().then(() => confirmEmail(token))
@@ -109,15 +158,20 @@ const AuthSignupPage = () => {
       password: '비밀번호는 10~16자로 입력해 주세요.',
       confirmation: '비밀번호를 다시 입력해 주세요.',
     })
-    if (password !== confirmation) {
+    if (!kakao && password !== confirmation) {
       fieldErrors.confirmation = '비밀번호가 일치하지 않습니다.'
     }
     setErrors(fieldErrors)
     if (Object.keys(fieldErrors).length) return
+    if (kakao && !kakaoContext) {
+      setNotice('카카오 가입 정보를 확인하지 못했어요. 다시 로그인해 주세요.')
+      return
+    }
     if (
-      !proof ||
-      proof.email !== email.trim().toLowerCase() ||
-      Date.parse(proof.expiresAt) <= Date.now()
+      !(kakao && kakaoContext.emailVerified && kakaoContext.email) &&
+      (!proof ||
+        proof.email !== email.trim().toLowerCase() ||
+        Date.parse(proof.expiresAt) <= Date.now())
     ) {
       if (proof && Date.parse(proof.expiresAt) <= Date.now()) {
         setProof(null)
@@ -140,8 +194,10 @@ const AuthSignupPage = () => {
     }
     const data = {
       nickname,
-      emailProof: proof.emailProof,
-      password,
+      ...(kakao ? { signupProof: kakao.signupProof } : { password }),
+      ...(!(kakao && kakaoContext.emailVerified && kakaoContext.email)
+        ? { emailProof: proof.emailProof }
+        : {}),
       phoneNumber,
       consents: terms.map((term) => ({
         termVersionId: term.termVersionId,
@@ -153,7 +209,11 @@ const AuthSignupPage = () => {
       attempt.current = { fingerprint, key: crypto.randomUUID() }
     setBusy(true)
     try {
-      const result = await authApi.signup(data, attempt.current.key)
+      const result = await (kakao
+        ? authApi.kakaoSignup(data, attempt.current.key)
+        : authApi.signup(data, attempt.current.key))
+      clearSignupDraft()
+      if (kakao) clearKakaoSignup()
       setSession(result)
       navigate(ROUTES.AUTH_COMPLETE, {
         replace: true,
@@ -178,6 +238,23 @@ const AuthSignupPage = () => {
         <p className="mt-1 text-body text-text-secondary">
           계정 정보는 다른 이용자에게 공개되지 않아요.
         </p>
+        {kakao && (
+          <p className="mt-2 text-label text-teal-strong">
+            카카오 계정으로 가입합니다.{' '}
+            <button
+              type="button"
+              onClick={() => {
+                clearKakaoSignup()
+                setKakao(null)
+                setKakaoContext(null)
+                setEmail('')
+                setProof(null)
+              }}
+            >
+              이메일로 가입하기
+            </button>
+          </p>
+        )}
         <form
           className="mt-4 space-y-4"
           onSubmit={handleSubmit}
@@ -191,6 +268,11 @@ const AuthSignupPage = () => {
               name="nickname"
               placeholder="책읽는새"
               autoComplete="nickname"
+              value={nickname}
+              onChange={(event) => {
+                setNickname(event.target.value)
+                saveSignupDraft(event.target.value, phone)
+              }}
               required
               minLength={2}
               maxLength={20}
@@ -204,6 +286,29 @@ const AuthSignupPage = () => {
               placeholder="010-1234-5678"
               type="tel"
               autoComplete="tel"
+              inputMode="numeric"
+              value={phone}
+              onChange={(event) => {
+                updatePhone(event.target, event.target.value, event.target.selectionStart ?? 0)
+                saveSignupDraft(nickname, formatPhone(event.target.value))
+              }}
+              onKeyDown={(event) => {
+                const input = event.currentTarget
+                const start = input.selectionStart ?? 0
+                if (
+                  event.key !== 'Backspace' ||
+                  start !== input.selectionEnd ||
+                  start === 0 ||
+                  /\d/.test(input.value[start - 1])
+                )
+                  return
+                const previousDigit = input.value.slice(0, start).search(/\d(?=\D*$)/)
+                if (previousDigit < 0) return
+                event.preventDefault()
+                const value = input.value.slice(0, previousDigit) + input.value.slice(start)
+                updatePhone(input, value, previousDigit)
+                saveSignupDraft(nickname, formatPhone(value))
+              }}
               required
             />
             <InputField
@@ -216,7 +321,9 @@ const AuthSignupPage = () => {
               autoComplete="email"
               maxLength={254}
               value={email}
-              readOnly={Boolean(proof)}
+              readOnly={Boolean(
+                proof || (kakao && kakaoContext?.emailVerified && kakaoContext.email),
+              )}
               onChange={(event) => {
                 setEmail(event.target.value)
                 setProof(null)
@@ -224,6 +331,7 @@ const AuthSignupPage = () => {
               }}
               action={
                 !proof &&
+                !(kakao && kakaoContext?.emailVerified && kakaoContext.email) &&
                 (remaining > 0 ? (
                   <span
                     className="text-caption-sm text-teal-strong"
@@ -263,31 +371,35 @@ const AuthSignupPage = () => {
               </div>
             )}
             {proof && <p className="text-right text-caption-sm text-teal-strong">메일 인증 완료</p>}
-            <InputField
-              label="비밀번호"
-              error={errors.password}
-              name="password"
-              placeholder="10~16자 비밀번호를 입력해 주세요"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              minLength={10}
-              maxLength={16}
-              title="비밀번호는 10~16자로 입력해 주세요."
-              required
-            />
-            <InputField
-              label="비밀번호 확인"
-              error={errors.confirmation || (mismatch ? '비밀번호가 일치하지 않습니다.' : '')}
-              name="confirmation"
-              placeholder="비밀번호를 다시 입력해 주세요"
-              type="password"
-              autoComplete="new-password"
-              value={confirmation}
-              onChange={(event) => setConfirmation(event.target.value)}
-              required
-            />
+            {!kakao && (
+              <>
+                <InputField
+                  label="비밀번호"
+                  error={errors.password}
+                  name="password"
+                  placeholder="10~16자 비밀번호를 입력해 주세요"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  minLength={10}
+                  maxLength={16}
+                  title="비밀번호는 10~16자로 입력해 주세요."
+                  required
+                />
+                <InputField
+                  label="비밀번호 확인"
+                  error={errors.confirmation || (mismatch ? '비밀번호가 일치하지 않습니다.' : '')}
+                  name="confirmation"
+                  placeholder="비밀번호를 다시 입력해 주세요"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmation}
+                  onChange={(event) => setConfirmation(event.target.value)}
+                  required
+                />
+              </>
+            )}
           </div>
 
           <fieldset className="pt-1">

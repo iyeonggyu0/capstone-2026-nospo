@@ -1,6 +1,15 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { BookContext } from '@/components/BookContext'
+import {
+  Button,
+  HomeBookSkeleton,
+  PageSkeleton,
+  Skeleton,
+  SkeletonGroup,
+} from '@/components/common-ui'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faBookOpen } from '@fortawesome/free-solid-svg-icons'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { getReadingRhythm, homeApi } from '@/features/home'
@@ -29,6 +38,7 @@ const getPeriods = () => {
 
 const previewCurrent = {
   book: {
+    bookId: 'preview-home',
     title: '성공하는 인생의 비밀',
     coverUrl:
       'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTZisW5UzjFSeMfP9SjV-NeFkfHETornqEFVxEFqeyMmS6xSN6zPoWeK4M&s=10',
@@ -51,11 +61,13 @@ const previewWeek = [
 const HomePage = () => {
   const isLoggedIn = useIsLoggedIn()
   const { search } = useLocation()
+  const navigate = useNavigate()
   const status = useAuth((state) => state.status)
   const previewEnabled = useAuth((state) => state.preview)
   const restoreSession = useAuth((state) => state.restoreSession)
   const preview =
     import.meta.env.DEV && (previewEnabled || new URLSearchParams(search).has('preview'))
+  const previewLoading = preview && new URLSearchParams(search).get('preview') === 'skeleton'
   const { today, month, monthStart, weekStart, weekday } = getPeriods()
   const enabled = isLoggedIn && !preview
   const current = useQuery({
@@ -84,11 +96,7 @@ const HomePage = () => {
   })
 
   if (!isLoggedIn && (status === 'unknown' || status === 'checking'))
-    return (
-      <p className="px-5 text-body text-text-secondary" role="status">
-        로그인 상태를 확인하고 있어요.
-      </p>
-    )
+    return <PageSkeleton page="home" month={month} />
   if (!isLoggedIn && status === 'error')
     return (
       <div className="space-y-3 px-5" role="alert">
@@ -106,11 +114,17 @@ const HomePage = () => {
     )
   if (!isLoggedIn) return <Navigate to={ROUTES.ONBOARDING} replace />
 
-  const book = preview ? previewCurrent : current.data?.item
+  const book = preview
+    ? new URLSearchParams(search).get('preview') === 'empty'
+      ? null
+      : previewCurrent
+    : current.data?.item
   const summary = preview ? previewMonth : monthly.data
-  const notice = preview
-    ? '신규 소설 1,200개의 위키가 업데이트 되었어요!'
-    : notices.data?.items?.[0]?.title
+  const notice = previewLoading
+    ? null
+    : preview
+      ? '신규 소설 1,200개의 위키가 업데이트 되었어요!'
+      : notices.data?.items?.[0]?.title
   const daily = weekly.data?.daily ?? []
   const records = Array.from({ length: 7 }, (_, index) => {
     const day = new Date(`${weekStart}T00:00:00Z`)
@@ -133,7 +147,9 @@ const HomePage = () => {
         어디까지 왔나요?
       </h1>
       <section className="mt-[22px]" aria-label="지금 읽는 책">
-        {book ? (
+        {previewLoading || (!preview && current.isPending) ? (
+          <HomeBookSkeleton />
+        ) : book ? (
           <BookContext
             variant="current"
             title={book.book.title}
@@ -148,23 +164,58 @@ const HomePage = () => {
             }
             progressPercent={book.progressPercent}
             action={
-              <button
-                type="button"
-                disabled
-                className="h-[38px] w-full rounded-lg bg-control-neutral text-body font-medium text-text-secondary"
-                title="이어 읽기 기능 준비 중"
-              >
-                바로 이어 읽기
-              </button>
+              book.book.bookId ? (
+                <Link
+                  to={`${ROUTES.WIKI_DETAIL.replace(':wikiId', encodeURIComponent(book.book.bookId))}${preview ? '?preview' : ''}`}
+                  state={{
+                    book: book.book,
+                    position: book.currentPosition,
+                    positionConfirmed: Boolean(book.currentPosition),
+                  }}
+                  className="flex h-[38px] w-full items-center justify-center rounded-lg bg-teal-strong text-body font-medium text-white transition-colors hover:bg-teal-strong/90"
+                >
+                  바로 이어 읽기
+                </Link>
+              ) : (
+                <span className="flex h-[38px] w-full items-center justify-center rounded-lg bg-control-neutral text-body text-text-secondary">
+                  도서 정보를 확인할 수 없어요
+                </span>
+              )
             }
           />
-        ) : (
+        ) : !preview && current.isError ? (
           <div className="flex h-[180px] items-center text-body text-text-secondary">
-            {current.isPending
-              ? '읽고 있는 책을 불러오고 있어요.'
-              : current.isError
-                ? '읽고 있는 책을 불러오지 못했어요.'
-                : '아직 읽고 있는 책이 없어요.'}
+            읽고 있는 책을 불러오지 못했어요.
+          </div>
+        ) : (
+          <div className="rounded-xl bg-canvas p-4">
+            <div className="flex items-center gap-3">
+              <span
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-subtle text-teal-strong"
+                aria-hidden="true"
+              >
+                <FontAwesomeIcon icon={faBookOpen} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-body font-medium text-text-primary">
+                  아직 읽고 있는 책이 없어요
+                </p>
+                <p className="mt-1 text-caption text-text-secondary">
+                  읽는 책을 추가하고 독서를 기록해 보세요.
+                </p>
+              </div>
+            </div>
+            <Button
+              className="mt-4"
+              height="38px"
+              color="secondary"
+              text="읽는 책 추가하기"
+              onClick={() =>
+                navigate(
+                  `${ROUTES.WIKI_SEARCH.replace(':searchType', 'title')}${preview ? '?preview' : ''}`,
+                )
+              }
+            />
           </div>
         )}
       </section>
@@ -177,20 +228,30 @@ const HomePage = () => {
             자세히 보기
           </Link>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          {[
-            ['페이지', '이번 달 읽은 페이지', summary?.pages, 'bg-canvas'],
-            ['화', '이번 달 읽은 소설', summary?.episodes, 'bg-teal-subtle'],
-          ].map(([unit, label, count, color]) => (
-            <div key={unit} className={`h-24 rounded-xl p-4 ${color}`}>
-              <p className="text-title-sm font-medium">
-                {typeof count === 'number' ? count.toLocaleString('ko-KR') : '—'}{' '}
-                <span className="font-normal">{unit}</span>
-              </p>
-              <p className="mt-1 text-caption text-text-secondary">{label}</p>
-            </div>
-          ))}
-        </div>
+        {previewLoading || (!preview && monthly.isPending) ? (
+          <SkeletonGroup
+            label="월간 독서량을 불러오고 있어요"
+            className="mt-3 grid grid-cols-2 gap-3"
+          >
+            <Skeleton className="h-24 rounded-xl" />
+            <Skeleton className="h-24 rounded-xl" />
+          </SkeletonGroup>
+        ) : (
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {[
+              ['페이지', '이번 달 읽은 페이지', summary?.pages, 'bg-canvas'],
+              ['화', '이번 달 읽은 소설', summary?.episodes, 'bg-teal-subtle'],
+            ].map(([unit, label, count, color]) => (
+              <div key={unit} className={`h-24 rounded-xl p-4 ${color}`}>
+                <p className="text-title-sm font-medium">
+                  {typeof count === 'number' ? count.toLocaleString('ko-KR') : '—'}{' '}
+                  <span className="font-normal">{unit}</span>
+                </p>
+                <p className="mt-1 text-caption text-text-secondary">{label}</p>
+              </div>
+            ))}
+          </div>
+        )}
         {!preview && monthly.isError && (
           <p className="mt-2 text-caption text-text-secondary">월간 독서량을 불러오지 못했어요.</p>
         )}
@@ -203,7 +264,7 @@ const HomePage = () => {
         <h2 id="weekly-title" className="text-body font-medium">
           이번 주의 독서 리듬
         </h2>
-        {(preview || weekly.isSuccess) && (
+        {!previewLoading && (preview || weekly.isSuccess) && (
           <>
             <div className="mt-[34px] flex h-[69px] items-end gap-2">
               {records.map((day, index) => {
@@ -257,8 +318,15 @@ const HomePage = () => {
             </div>
           </>
         )}
-        {!preview && weekly.isPending && (
-          <p className="mt-4 text-caption text-text-secondary">주간 독서 기록을 불러오고 있어요.</p>
+        {(previewLoading || (!preview && weekly.isPending)) && (
+          <SkeletonGroup
+            label="주간 독서 기록을 불러오고 있어요"
+            className="mt-[34px] flex h-[69px] items-end gap-2"
+          >
+            {[0, 1, 2, 3, 4, 5, 6].map((day) => (
+              <Skeleton key={day} className="h-10 flex-1" />
+            ))}
+          </SkeletonGroup>
         )}
         {!preview && weekly.isError && (
           <p className="mt-2 text-caption text-text-secondary">

@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api-client'
+export { kakaoAuthorizeUrl } from '@/lib/kakao-url'
 
 const mockEnabled =
   import.meta.env.DEV && new URLSearchParams(window.location.search).has('preview')
@@ -20,6 +21,16 @@ export const authApi = {
   signup: (data, key) =>
     request('post', '/auth/signup', data, { headers: { 'Idempotency-Key': key } }),
   login: (email, password) => request('post', '/auth/login', { email, password }),
+  kakaoExchange: (exchangeCode, authenticated = false) =>
+    request(
+      'post',
+      '/auth/kakao/exchange',
+      { exchangeCode },
+      authenticated ? {} : { headers: { Authorization: null } },
+    ),
+  kakaoContext: (signupProof) => request('post', '/auth/signup/kakao/context', { signupProof }),
+  kakaoSignup: (data, key) =>
+    request('post', '/auth/signup/kakao', data, { headers: { 'Idempotency-Key': key } }),
   sendPasswordReset: (email) => request('post', '/auth/password-resets', { email }),
   verifyPasswordReset: (verificationId, code) =>
     request('post', '/auth/password-resets/verify', { verificationId, code }),
@@ -33,10 +44,19 @@ export const isAuthMock = mockEnabled
 export const confirmSignupEmail = async (token) => {
   const result = await authApi.confirmEmail(token)
   const url = new URL(window.location.href)
+  const hashParams = new URLSearchParams(url.hash.slice(1))
+  let changed = false
   if (url.searchParams.get('token') === token) {
     url.searchParams.delete('token')
-    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
+    changed = true
   }
+  if (hashParams.get('token') === token) {
+    hashParams.delete('token')
+    url.hash = hashParams.toString()
+    changed = true
+  }
+  if (changed)
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)
   return result
 }
 

@@ -1,10 +1,20 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Search } from '@/components/input'
+import { ListRowsSkeleton } from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
+import { invalidateReadingQueries } from '@/lib/query-client'
 import { useAuth } from '@/features/auth'
-import { getSearchHistory, searchBooks } from '@/features/wiki'
+import {
+  addBookToShelf,
+  findShelfBook,
+  getSearchHistory,
+  getBook,
+  searchBooks,
+  updateShelfProgress,
+} from '@/features/wiki'
+import { ReadingPositionDialog } from '@/features/wiki/components/ReadingPositionDialog'
 
 const options = [
   { value: 'title', label: '이름', placeholder: '도서 제목을 입력하세요.' },
@@ -47,10 +57,11 @@ const mockBooks = [
 ]
 
 /** 도서 검색 결과를 판본 상세로 연결한다. */
-const SearchBook = ({ book, preview }) => (
-  <Link
-    to={`${ROUTES.WIKI}/${encodeURIComponent(book.bookId)}${preview ? '?preview' : ''}`}
-    className="flex items-center gap-3 px-4 py-3"
+const SearchBook = ({ book, onSelect }) => (
+  <button
+    type="button"
+    onClick={() => onSelect(book)}
+    className="flex w-full items-center gap-3 px-4 py-3 text-left"
   >
     <div className="h-[72px] w-[54px] shrink-0 overflow-hidden rounded-lg bg-control-neutral">
       {book.coverUrl && <img src={book.coverUrl} alt="" className="size-full object-cover" />}
@@ -69,7 +80,7 @@ const SearchBook = ({ book, preview }) => (
     >
       {book.bookType === 'WEB_NOVEL' ? '소설' : '책'}
     </span>
-  </Link>
+  </button>
 )
 
 /** 제목·저자·ISBN 검색과 로그인 사용자의 최근 검색을 제공한다. */
@@ -84,6 +95,16 @@ const WikiSearchPage = () => {
   const [input, setInput] = useState('')
   const [submitted, setSubmitted] = useState(null)
   const [error, setError] = useState('')
+  const [selectedBook, setSelectedBook] = useState(null)
+  const bookDetail = useQuery({
+    queryKey: ['book', selectedBook?.bookId],
+    queryFn: ({ signal }) => getBook(selectedBook.bookId, signal),
+    enabled: !preview && !!selectedBook?.bookId,
+    retry: false,
+  })
+  const [position, setPosition] = useState('0')
+  const [adding, setAdding] = useState(false)
+  const [addError, setAddError] = useState('')
   const [mockHistory, setMockHistory] = useState([
     { query: '채식주의자', type: 'TITLE' },
     { query: '달러구트', type: 'TITLE' },
@@ -150,6 +171,60 @@ const WikiSearchPage = () => {
   const items = preview ? mockResults : (results.data?.pages.flatMap((page) => page.items) ?? [])
   const recent = preview ? mockHistory : (history.data?.items ?? [])
 
+  const openBook = async (event) => {
+    event.preventDefault()
+    if (!selectedBook || adding) return
+    const value = Number(position)
+    if (!Number.isInteger(value) || value < 0) {
+      setAddError('읽은 지점을 0 이상의 숫자로 입력해 주세요.')
+      return
+    }
+    const readingPosition = {
+      unit: selectedBook.bookType === 'WEB_NOVEL' ? 'EPISODE' : 'PAGE',
+      value,
+    }
+    setAdding(true)
+    setAddError('')
+    try {
+      let result
+      try {
+        result = preview
+          ? { book: selectedBook, currentPosition: readingPosition }
+          : await addBookToShelf({ bookId: selectedBook.bookId, position: readingPosition })
+      } catch (error) {
+        if (error.response?.data?.error?.code !== 'SHELF_ALREADY_EXISTS') throw error
+        const existing = await findShelfBook(selectedBook)
+        if (!existing?.book?.bookId) throw error
+        await updateShelfProgress(existing.book.bookId, readingPosition)
+        result = { ...existing, currentPosition: readingPosition }
+      }
+      if (!result?.book?.bookId) throw new Error('MISSING_BOOK')
+      if (!preview) invalidateReadingQueries(result.book.bookId)
+      navigate(
+        `${ROUTES.WIKI}/${encodeURIComponent(result.book.bookId)}${preview ? '?preview' : ''}`,
+        {
+          state: {
+            book: result.book,
+            bookId: result.book.bookId,
+            position: result.currentPosition,
+            positionConfirmed: true,
+          },
+        },
+      )
+    } catch (error) {
+      const code = error.response?.data?.error?.code
+      setAddError(
+        code === 'SHELF_ALREADY_EXISTS'
+          ? '이미 서재에 등록된 도서예요. 위키 목록에서 열어 주세요.'
+          : code === 'RESOURCE_NOT_FOUND'
+            ? '검색 결과가 만료됐어요. 다시 검색해 주세요.'
+            : '도서를 서재에 추가하지 못했어요. 다시 시도해 주세요.',
+      )
+    } finally {
+      setAdding(false)
+    }
+  }
+
   return (
     <div className="bg-canvas px-5 pt-0 pb-10">
       <h1 className="text-headline font-bold">{titles[type]} 검색하기</h1>
@@ -207,11 +282,7 @@ const WikiSearchPage = () => {
               </span>
             )}
           </div>
-          {!preview && results.isPending && (
-            <p role="status" className="mt-4 text-body text-text-secondary">
-              도서를 검색하고 있어요.
-            </p>
-          )}
+          {!preview && results.isPending && <ListRowsSkeleton label="도서를 검색하고 있어요" />}
           {!preview && results.isError && !results.data && (
             <p role="alert" className="mt-4 text-body text-text-secondary">
               도서를 검색하지 못했어요.{' '}
@@ -226,7 +297,15 @@ const WikiSearchPage = () => {
           {items.length > 0 && (
             <div className="mt-3 flex flex-col gap-4 rounded-xl bg-surface py-4">
               {items.map((book) => (
-                <SearchBook key={book.bookId} book={book} preview={preview} />
+                <SearchBook
+                  key={book.bookId}
+                  book={book}
+                  onSelect={(item) => {
+                    setSelectedBook(item)
+                    setPosition('0')
+                    setAddError('')
+                  }}
+                />
               ))}
             </div>
           )}
@@ -248,6 +327,25 @@ const WikiSearchPage = () => {
       )}
       {type === 'isbn' && (
         <p className="mt-6 text-caption text-text-secondary">같은 ISBN은 중복 등록되지 않아요.</p>
+      )}
+      {selectedBook && (
+        <ReadingPositionDialog
+          title={selectedBook.title}
+          unit={selectedBook.bookType === 'WEB_NOVEL' ? '화' : '페이지'}
+          maximum={
+            bookDetail.data?.positionUnit ===
+            (selectedBook.bookType === 'WEB_NOVEL' ? 'EPISODE' : 'PAGE')
+              ? Number(bookDetail.data?.totalUnits) || undefined
+              : undefined
+          }
+          value={position}
+          onChange={setPosition}
+          onSubmit={openBook}
+          onCancel={() => setSelectedBook(null)}
+          busy={adding}
+          error={addError}
+          submitText={adding ? '등록 중...' : '위키 보기'}
+        />
       )}
     </div>
   )

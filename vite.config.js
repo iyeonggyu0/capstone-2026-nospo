@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: developmentApiUrl,
           changeOrigin: true,
+          // 압축 중간 서버가 강한 ETag를 약한 ETag로 바꾸지 않도록 한다.
+          headers: { 'Accept-Encoding': 'identity' },
         },
       },
     },

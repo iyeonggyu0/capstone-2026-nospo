@@ -3,7 +3,13 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { Button } from '@/components/common-ui'
+import {
+  Button,
+  PageSkeleton,
+  Skeleton,
+  SkeletonGroup,
+  ListRowsSkeleton,
+} from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { maskEmail, myApi, PrivacyPolicy, TokenHistory } from '@/features/my'
@@ -81,6 +87,7 @@ const MyPage = () => {
   const { search } = useLocation()
   const navigate = useNavigate()
   const preview = import.meta.env.DEV && new URLSearchParams(search).has('preview')
+  const previewLoading = preview && new URLSearchParams(search).get('preview') === 'skeleton'
   const loggedIn = useIsLoggedIn({ persistPreview: false })
   const status = useAuth((state) => state.status)
   const restoreSession = useAuth((state) => state.restoreSession)
@@ -153,11 +160,7 @@ const MyPage = () => {
   }
 
   if (!loggedIn && (status === 'unknown' || status === 'checking'))
-    return (
-      <p className="px-5 text-body text-text-secondary" role="status">
-        로그인 상태를 확인하고 있어요.
-      </p>
-    )
+    return <PageSkeleton page="my" />
   if (!loggedIn && status === 'error')
     return (
       <div className="space-y-3 px-5" role="alert">
@@ -199,9 +202,7 @@ const MyPage = () => {
             preview ? (
               <PrivacyPolicy preview />
             ) : terms.isPending || (!!privacyId && privacy.isPending) ? (
-              <p role="status" className="text-body text-text-secondary">
-                개인정보 처리방침을 불러오고 있어요.
-              </p>
+              <ListRowsSkeleton label="개인정보 처리방침을 불러오고 있어요" />
             ) : terms.isError || privacy.isError ? (
               <div role="alert" className="text-body text-text-secondary">
                 개인정보 처리방침을 불러오지 못했어요.{' '}
@@ -230,11 +231,7 @@ const MyPage = () => {
             />
           ) : (
             <>
-              {!preview && list.isPending && (
-                <p role="status" className="text-body text-text-secondary">
-                  목록을 불러오고 있어요.
-                </p>
-              )}
+              {!preview && list.isPending && <ListRowsSkeleton label="목록을 불러오고 있어요" />}
               {!preview && list.isError && !list.data && (
                 <div role="alert" className="text-body text-text-secondary">
                   목록을 불러오지 못했어요.{' '}
@@ -292,18 +289,23 @@ const MyPage = () => {
       ) : (
         <>
           <div className="flex items-center gap-3">
-            <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-subtle text-teal-strong">
-              {profile?.profileImageUrl ? (
-                <img src={profile.profileImageUrl} alt="" className="size-full object-cover" />
-              ) : (
-                <FontAwesomeIcon icon={faUser} aria-hidden="true" />
-              )}
-            </div>
+            {previewLoading || (!preview && member.isPending) ? (
+              <Skeleton className="size-12 shrink-0 rounded-full" />
+            ) : (
+              <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-teal-subtle text-teal-strong">
+                {profile?.profileImageUrl ? (
+                  <img src={profile.profileImageUrl} alt="" className="size-full object-cover" />
+                ) : (
+                  <FontAwesomeIcon icon={faUser} aria-hidden="true" />
+                )}
+              </div>
+            )}
             <div className="min-w-0 flex-1">
-              {!preview && member.isPending ? (
-                <p className="text-body text-text-secondary" role="status">
-                  회원 정보를 불러오고 있어요.
-                </p>
+              {previewLoading || (!preview && member.isPending) ? (
+                <SkeletonGroup label="회원 정보를 불러오고 있어요" className="space-y-2">
+                  <Skeleton className="h-5 w-28" />
+                  <Skeleton className="h-3 w-36" />
+                </SkeletonGroup>
               ) : !preview && member.isError ? (
                 <p className="text-body text-text-secondary" role="alert">
                   회원 정보를 불러오지 못했어요.{' '}
@@ -334,10 +336,10 @@ const MyPage = () => {
             aria-label="보유 AI 토큰"
           >
             <span className="text-body font-medium">보유 AI 토큰</span>
-            {!preview && credits.isPending ? (
-              <span role="status" className="text-label text-text-secondary">
-                불러오는 중
-              </span>
+            {previewLoading || (!preview && credits.isPending) ? (
+              <SkeletonGroup label="AI 토큰을 불러오고 있어요">
+                <Skeleton className="h-6 w-14" />
+              </SkeletonGroup>
             ) : !preview && credits.isError ? (
               <button
                 type="button"
@@ -354,17 +356,28 @@ const MyPage = () => {
           </section>
           <section aria-label="신청한 위키 검수" className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between">
-              <h2 className="text-body font-medium">신청한 위키 검수</h2>
-              {reviews && (
+              <h2 className="text-body font-medium">
+                <Link to={`${ROUTES.WIKI_REVIEW_LIST}${preview ? '?preview' : ''}`}>
+                  신청한 위키 검수
+                </Link>
+              </h2>
+              {!previewLoading && reviews && (
                 <span className="text-label-sm font-medium text-teal-strong">
-                  {(reviews.pending + reviews.draftCount).toLocaleString('ko-KR')}건
+                  {(
+                    (reviews.pending ?? 0) +
+                    (reviews.changesRequested ?? 0) +
+                    (reviews.approved ?? 0) +
+                    (reviews.rejected ?? 0)
+                  ).toLocaleString('ko-KR')}
+                  건
                 </span>
               )}
             </div>
-            {!preview && summary.isPending ? (
-              <p role="status" className="text-label text-text-secondary">
-                검수 현황을 불러오고 있어요.
-              </p>
+            {previewLoading || (!preview && summary.isPending) ? (
+              <SkeletonGroup label="검수 현황을 불러오고 있어요" className="flex gap-2">
+                <Skeleton className="h-12 flex-1" />
+                <Skeleton className="h-12 flex-1" />
+              </SkeletonGroup>
             ) : !preview && summary.isError ? (
               <p role="alert" className="text-label text-text-secondary">
                 검수 현황을 불러오지 못했어요.{' '}
@@ -379,7 +392,7 @@ const MyPage = () => {
             ) : (
               <div className="flex gap-2">
                 <Link
-                  to={`${ROUTES.WIKI_REVIEW_LIST}${preview ? '?preview' : ''}`}
+                  to={`${ROUTES.WIKI_REVIEW_LIST}?status=PENDING${preview ? '&preview' : ''}`}
                   className="flex min-w-0 flex-1 items-center justify-between gap-2 rounded-lg border border-teal-selected p-3"
                 >
                   <span className="text-body font-medium">검수 중</span>

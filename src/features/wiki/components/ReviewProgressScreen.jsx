@@ -46,7 +46,7 @@ const ReviewProgressError = ({ onRetry }) => (
  * @param {() => void} [props.onRetry] 오류 상태에서 `다시 시도`를 눌렀을 때 실행
  * @param {string} props.backTo `돌아가기`를 눌렀을 때 이동할 주소. 이동 대상은 부모(페이지)가 정한다.
  */
-export const ReviewProgressScreen = ({ review, status = 'ready', onRetry, backTo }) => {
+export const ReviewProgressScreen = ({ review, status = 'ready', onRetry, backTo, notice }) => {
   const currentStepId = getReviewStepId(review?.status)
 
   return (
@@ -70,13 +70,18 @@ export const ReviewProgressScreen = ({ review, status = 'ready', onRetry, backTo
         <>
           {review.book && (
             <BookContext
-              accentText={getReflectedLabel(review.book)}
-              captionText={formatSubmittedLabel(review.submittedAt)}
+              accentText={review.book.accentText ?? getReflectedLabel(review.book)}
+              captionText={review.book.captionText ?? formatSubmittedLabel(review.submittedAt)}
               coverImageSrc={review.book.coverImageSrc}
               title={review.book.title}
             />
           )}
           {currentStepId === 'submit' && <Notice content={REVIEW_SUBMITTED_NOTICE} theme="teal" />}
+          {notice && (
+            <p role="status" className="text-caption text-text-secondary">
+              {notice}
+            </p>
+          )}
           <Divider />
           <ReviewStepper currentStepId={currentStepId} steps={REVIEW_STEPS} />
           <Divider />

@@ -32,7 +32,7 @@ export const GroupViewCard = ({ id, name, memberCount, imageUrl, viewState, edit
         aria-label={`${name} 수정하기`}
         className="-my-3.5 inline-flex min-h-11 items-center gap-1"
         state={editState}
-        to={getGroupDetailPath(id, 'edit')}
+        to={`${getGroupDetailPath(id, 'edit')}${import.meta.env.DEV && String(id).startsWith('preview-') ? '&preview' : ''}`}
       >
         수정하기
         <img alt="" src={chevronRightSmall} />

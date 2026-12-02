@@ -13,7 +13,10 @@ const WikiViewGroupDetailPage = () => {
 
   return (
     <GroupViewDetailContainer
-      groupId={searchParams.get('groupId')}
+      groupId={
+        searchParams.get('groupId') ??
+        (import.meta.env.DEV && searchParams.has('preview') ? 'preview-g1' : null)
+      }
       onBack={() => navigate(-1)}
       position={context.position}
       wikiMode={context.wikiMode}

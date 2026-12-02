@@ -1,0 +1,367 @@
+.relationship-intro h2,
+.relationship-heading h2,
+.relationship-loading h2,
+.relationship-message h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.relationship-intro-content {
+  display: flex;
+  min-height: 390px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.relationship-badge {
+  border-radius: 999px;
+  background: var(--color-teal-subtle);
+  color: var(--color-teal-strong);
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.relationship-intro-content img {
+  width: 212px;
+  height: auto;
+  margin: 32px 0;
+}
+.relationship-intro-content h3 {
+  font-size: 18px;
+  font-weight: 700;
+}
+.relationship-intro-content p,
+.relationship-loading p,
+.relationship-message p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.relationship-intro-content button,
+.relationship-message button {
+  width: 100%;
+  margin-top: 28px;
+  border-radius: 10px;
+  background: var(--color-teal-strong);
+  color: white;
+  padding: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.relationship-loading,
+.relationship-message {
+  min-height: 390px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.relationship-loading > span {
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+.relationship-loading-art {
+  position: relative;
+  margin: 48px 0;
+  animation: relationship-float 3s ease-in-out infinite;
+}
+.relationship-loading-art img {
+  width: 212px;
+}
+.relationship-loading-art i {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-teal-selected);
+  animation: relationship-pulse 1.8s ease-in-out infinite;
+}
+.relationship-loading-art i:nth-child(2) {
+  left: 26px;
+  top: 58px;
+}
+.relationship-loading-art i:nth-child(3) {
+  left: 102px;
+  top: 25px;
+  animation-delay: 0.3s;
+}
+.relationship-loading-art i:nth-child(4) {
+  right: 26px;
+  top: 58px;
+  animation-delay: 0.6s;
+}
+@keyframes relationship-float {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+@keyframes relationship-pulse {
+  50% {
+    transform: scale(1.6);
+    opacity: 0.4;
+  }
+}
+.relationship-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.relationship-toolbar {
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+}
+.relationship-toolbar select {
+  min-width: 0;
+  max-width: 120px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  padding: 7px 6px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+.relationship-legend {
+  display: flex;
+  gap: 14px;
+  margin: 0 0 10px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+.relationship-legend span:first-child {
+  color: var(--color-teal-strong);
+}
+.relationship-legend span:nth-child(2) {
+  color: var(--color-red-error);
+}
+.relationship-canvas {
+  position: relative;
+  height: 420px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-canvas);
+}
+.relationship-person {
+  width: 94px;
+  text-align: center;
+  color: var(--color-text-primary);
+  font-size: 12px;
+}
+.relationship-person strong,
+.relationship-role {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.relationship-avatar {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 5px;
+  overflow: hidden;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: var(--color-teal-subtle);
+  color: var(--color-teal-strong);
+  font-size: 20px;
+  font-weight: 700;
+  box-shadow: 0 2px 12px #12191818;
+}
+.relationship-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.relationship-role {
+  color: var(--color-text-secondary);
+  font-size: 10px;
+}
+.relationship-person .react-flow__handle {
+  opacity: 0;
+}
+.relationship-edge path {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+}
+.relationship-edge--close path {
+  stroke: var(--color-teal-selected);
+}
+.relationship-edge--conflict path {
+  stroke: var(--color-red-error);
+  stroke-dasharray: 4 4;
+}
+.relationship-canvas .react-flow__edge-text {
+  fill: var(--color-text-secondary);
+  font-size: 10px;
+}
+.relationship-canvas .react-flow__edge-textbg {
+  fill: white;
+}
+.relationship-hint {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 5px 10px;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .relationship-loading-art,
+  .relationship-loading-art i {
+    animation: none;
+  }
+}
+
+/* React Flow의 시스템 다크 모드 기본 배경을 앱의 밝은 캔버스와 일치시킨다. */
+.relationship-canvas .react-flow {
+  --xy-background-color: transparent;
+  --xy-background-color-default: transparent;
+}
+.relationship-person {
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.relationship-person.is-dimmed {
+  opacity: 0.28;
+}
+.relationship-person.is-focused .relationship-avatar {
+  outline: 3px solid var(--color-teal-selected);
+  outline-offset: 3px;
+}
+.relationship-line {
+  stroke: var(--color-text-muted);
+  stroke-width: 1.5;
+  transition: opacity 0.2s;
+}
+.relationship-line--close {
+  stroke: var(--color-teal-selected);
+}
+.relationship-line--conflict {
+  stroke: var(--color-red-error);
+  stroke-dasharray: 5 4;
+}
+.relationship-line.is-dimmed {
+  opacity: 0.12;
+}
+.relationship-edge-label {
+  position: absolute;
+  pointer-events: none;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  padding: 2px 7px;
+  color: var(--color-text-secondary);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.relationship-edge-label--close {
+  color: var(--color-teal-strong);
+}
+.relationship-edge-label--conflict {
+  color: var(--color-red-error);
+}
+.relationship-details {
+  margin-top: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.relationship-details h3 {
+  font-size: 13px;
+  font-weight: 700;
+}
+.relationship-details ul {
+  margin-top: 8px;
+}
+.relationship-details li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.relationship-details p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.relationship-detail-kind {
+  color: var(--color-text-secondary);
+  font-size: 11px;
+}
+.relationship-detail-kind--close {
+  color: var(--color-teal-strong);
+}
+.relationship-detail-kind--conflict {
+  color: var(--color-red-error);
+}
+.relationship-notice {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--color-surface) 75%, transparent);
+  text-align: center;
+  backdrop-filter: blur(1.5px);
+}
+.relationship-notice h3 {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.relationship-notice p {
+  margin-top: 8px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+.relationship-notice .relationship-notice-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  padding: 4px 8px;
+  font-size: 24px;
+  color: var(--color-text-secondary);
+}
+.relationship-notice .relationship-notice-action {
+  width: 100%;
+  margin-top: 24px;
+  border-radius: 8px;
+  background: var(--color-teal-strong);
+  padding: 14px;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+}
+.relationship-notice-action:disabled {
+  opacity: 0.5;
+}
+.relationship-avatar-slot {
+  display: grid;
+  place-items: center;
+  height: 70px;
+  margin-bottom: 5px;
+}
+.relationship-avatar-slot .relationship-avatar {
+  margin: 0;
+}
+.relationship-avatar-slot.is-prominent .relationship-avatar {
+  width: 70px;
+  height: 70px;
+  font-size: 24px;
+}

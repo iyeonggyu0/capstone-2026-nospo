@@ -97,4 +97,11 @@
     outline: 2px solid var(--color-teal-strong);
     outline-offset: 3px;
   }
+
+  input:not([type='checkbox']):not([type='radio']):focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 1px solid var(--color-teal-selected);
+    outline-offset: 0;
+  }
 }

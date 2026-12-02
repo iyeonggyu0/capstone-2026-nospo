@@ -3,7 +3,24 @@ export { GroupListContainer } from './components/GroupListContainer'
 export { GroupViewDetailContainer } from './components/GroupViewDetailContainer'
 export { GroupViewListContainer } from './components/GroupViewListContainer'
 export { ReviewProgressContainer } from './components/ReviewProgressContainer'
-export { getShelf, getSearchHistory, searchBooks } from './api'
+export { ReviewProgressScreen } from './components/ReviewProgressScreen'
+export {
+  addBookToShelf,
+  findShelfBook,
+  askWikiQuestion,
+  getConversationMessages,
+  getConversation,
+  getConversations,
+  getShelf,
+  getShelfBook,
+  getBook,
+  getSearchHistory,
+  getWikiEntities,
+  getWikiEntity,
+  getWikiQuestion,
+  searchBooks,
+  updateShelfProgress,
+} from './api'
 export {
   getPersonRegisterPath,
   getReviewProgressPath,
@@ -23,6 +40,7 @@ export {
   createWikiCharacterEntry,
   createWikiCharacterProfile,
   createWikiDraft,
+  editWikiDraft,
   createWikiAffiliation,
   createWikiRevisionDraft,
   deleteWikiDraft,
@@ -42,3 +60,13 @@ export {
 } from './api/wikiDrafts'
 export { WikiEmptyStateDialog } from './components/WikiEmptyStateDialog'
 export { WikiCharacterImagePicker } from './components/WikiCharacterImagePicker'
+export { WikiOrganizationDetail } from './components/WikiOrganizationDetail'
+export { DraftImage, WikiDraftDetail } from './components/WikiDraftDetail'
+export { planWikiImport } from './adminImport'
+export { GroupImage } from './components/GroupCard'
+
+export { RelationshipMap } from './components/RelationshipMap'
+
+export { WikiEntityPageSkeleton } from './components/WikiEntitySkeleton'
+
+export { WikiImage } from './components/WikiImage'

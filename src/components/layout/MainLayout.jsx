@@ -40,17 +40,6 @@ const getHeaderProps = (pathname, search, navigate) => {
     }
   }
 
-  if (pathname === ROUTES.READING) {
-    return {
-      title: '기록',
-      rightContent: (
-        <button className="text-label font-medium text-text-primary" type="button">
-          공유하기
-        </button>
-      ),
-    }
-  }
-
   if (pathname.startsWith(ROUTES.MY)) {
     return { title: 'MY' }
   }
@@ -75,7 +64,12 @@ export const MainLayout = () => {
     (pathname === ROUTES.MY && new URLSearchParams(search).get('view') === 'transactions')
   // 단체 편집·보기 화면은 진도 변경이 필요해서 기본 헤더 대신 화면이 직접 헤더를 그린다.
   const hasOwnHeader =
-    pathname.startsWith(ROUTES.WIKI_REGISTER_GROUP) || pathname.startsWith(ROUTES.WIKI_VIEW_GROUP)
+    pathname === ROUTES.READING ||
+    pathname.startsWith(ROUTES.WIKI_REGISTER_GROUP) ||
+    pathname.startsWith(ROUTES.WIKI_VIEW_GROUP) ||
+    pathname.startsWith('/wiki/drafts/') ||
+    (/^\/wiki\/[^/]+$/.test(pathname) &&
+      !['search', 'register', 'reviews'].includes(pathname.split('/')[2]))
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden">

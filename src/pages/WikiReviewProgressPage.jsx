@@ -9,7 +9,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useQuery } from '@tanstack/react-query'
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 import { BookContext } from '@/components/BookContext'
-import { Button } from '@/components/common-ui'
+import { Button, ReviewDetailSkeleton, Skeleton, SkeletonGroup } from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { myApi, previewBook, previewReviews, reviewDate, reviewLabels } from '@/features/my'
@@ -40,7 +40,11 @@ const WikiReviewProgressPage = () => {
   const details = preview ? previewBook : book.data
 
   if (!loggedIn && (status === 'unknown' || status === 'checking'))
-    return <p className="px-5 pt-5 text-body text-text-secondary">로그인 상태를 확인하고 있어요.</p>
+    return (
+      <div className="px-5 pt-5">
+        <ReviewDetailSkeleton />
+      </div>
+    )
   if (!loggedIn && status === 'error')
     return (
       <div className="px-5 pt-5 text-body text-text-secondary">
@@ -61,24 +65,29 @@ const WikiReviewProgressPage = () => {
         ? '검수 반려'
         : '검수 진행'
   const steps = [
-    { title: '제출', description: '신청한 위키 내용이 접수되었어요.', completed: true },
+    { title: '제출', description: '입력한 위키 내용과 해금 시점이 접수되었어요.', completed: true },
     {
       title: '검수',
-      description: needsChanges ? '검수 의견을 확인해 주세요.' : '제출한 내용을 검토해요.',
+      description:
+        done || needsChanges
+          ? '검수 의견을 반영해 한 항목을 수정해 주세요.'
+          : '제출한 내용을 검토해요.',
       completed: done,
       current: !done,
     },
     {
       title: '완료',
       description:
-        review?.status === 'REJECTED' ? '검수 결과가 반려되었어요.' : '승인되면 위키에 반영돼요.',
+        review?.status === 'REJECTED'
+          ? '검수 결과가 반려되었어요.'
+          : '수정본이 승인되면 위키에 안전하게 반영됩니다.',
       completed: done,
       current: done,
     },
   ]
   return (
     <div className="flex flex-col gap-4 px-5 pt-5 pb-8">
-      <div className="flex items-center gap-2">
+      <div className="flex h-12 items-center gap-2">
         <Link
           to={`${ROUTES.WIKI_REVIEW_LIST}${preview ? '?preview' : ''}`}
           aria-label="검수 목록으로 돌아가기"
@@ -91,11 +100,7 @@ const WikiReviewProgressPage = () => {
           <p className="text-caption text-text-secondary">신청한 건의 현재 단계</p>
         </div>
       </div>
-      {!preview && query.isPending && (
-        <p role="status" className="text-body text-text-secondary">
-          검수 내용을 불러오고 있어요.
-        </p>
-      )}
+      {!preview && query.isPending && <ReviewDetailSkeleton />}
       {!preview && query.isError && (
         <p role="alert" className="text-body text-text-secondary">
           검수 내용을 불러오지 못했어요.{' '}
@@ -109,16 +114,32 @@ const WikiReviewProgressPage = () => {
       )}
       {review && (
         <>
-          <BookContext
-            title={
-              details?.title ??
-              (book.isError ? '도서 정보를 불러오지 못했어요' : '도서 정보를 불러오고 있어요')
-            }
-            coverImageSrc={details?.coverUrl}
-            accentText={reviewLabels[review.status] ?? review.status}
-            captionText={`${reviewDate(review.submittedAt)} 제출`}
-          />
-          <ol aria-label="검수 진행 단계" className="flex flex-col border-y border-border py-4">
+          {!preview && book.isPending && review.bookId ? (
+            <SkeletonGroup
+              label="도서 정보를 불러오고 있어요"
+              className="flex gap-3 rounded-xl bg-canvas p-3"
+            >
+              <Skeleton className="h-24 w-[72px] shrink-0" />
+              <div className="flex-1 space-y-3 pt-3">
+                <Skeleton className="h-5 w-3/4" />
+                <Skeleton className="h-3 w-1/2" />
+              </div>
+            </SkeletonGroup>
+          ) : (
+            <BookContext
+              title={
+                details?.title ??
+                (book.isError ? '도서 정보를 불러오지 못했어요' : '도서 정보를 불러오고 있어요')
+              }
+              coverImageSrc={details?.coverUrl}
+              accentText={reviewLabels[review.status] ?? review.status}
+              captionText={`${reviewDate(review.submittedAt)} 제출`}
+            />
+          )}
+          <ol
+            aria-label="검수 진행 단계"
+            className={`flex flex-col border-t border-border pt-4 ${done ? '' : 'border-b pb-4'}`}
+          >
             {steps.map((step, index) => (
               <li key={step.title} className="flex gap-3">
                 <div className="flex w-7 shrink-0 flex-col items-center">
@@ -130,7 +151,7 @@ const WikiReviewProgressPage = () => {
                       className="text-caption"
                     />
                   </span>
-                  {index < steps.length - 1 && (
+                  {(index < steps.length - 1 || done) && (
                     <span
                       className={`min-h-12 w-px flex-1 ${step.completed ? 'bg-teal-selected' : 'bg-border'}`}
                     />
@@ -194,11 +215,6 @@ const WikiReviewProgressPage = () => {
                 </>
               )}
             </section>
-          )}
-          {review.status === 'APPROVED' && review.rewardAmount != null && (
-            <p className="text-body text-teal-strong">
-              승인 보상 {review.rewardAmount.toLocaleString('ko-KR')}개
-            </p>
           )}
         </>
       )}
