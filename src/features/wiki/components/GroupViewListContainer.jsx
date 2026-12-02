@@ -47,6 +47,7 @@ export const GroupViewListContainer = ({
   return (
     <GroupViewListScreen
       addState={editState}
+      addTo={showPreview ? '/wiki/register/group?preview' : undefined}
       book={book}
       editState={editState}
       episodeUnit={book?.episodeUnit}

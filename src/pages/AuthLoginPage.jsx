@@ -8,7 +8,8 @@ import logoText from '@/assets/logo-text.svg'
 import { InputField } from '@/components/InputField'
 import { validateFields } from '@/components/validateFields'
 import { ROUTES } from '@/constants/routes'
-import { authApi, authError, isAuthMock, useAuth } from '@/features/auth'
+import { authApi, authError, isAuthMock, kakaoAuthorizeUrl, useAuth } from '@/features/auth'
+import { clearKakaoLink } from '@/features/auth/kakaoLink'
 
 /** 로그인 입력과 인증 수단을 안내한다. */
 const AuthLoginPage = () => {
@@ -42,11 +43,6 @@ const AuthLoginPage = () => {
     } finally {
       setBusy(false)
     }
-  }
-
-  const showUnavailable = (event) => {
-    event.preventDefault()
-    setNotice('해당 기능은 준비 중입니다.')
   }
 
   return (
@@ -112,7 +108,10 @@ const AuthLoginPage = () => {
               className="flex size-12 items-center justify-center rounded-full bg-[#fbe300] text-text-primary shadow-[0_0_4px_rgba(0,0,0,0.1)]"
               type="button"
               aria-label="카카오 로그인"
-              onClick={showUnavailable}
+              onClick={() => {
+                clearKakaoLink()
+                window.location.assign(kakaoAuthorizeUrl())
+              }}
             >
               <FontAwesomeIcon icon={faKakaoTalk} className="text-xl" />
             </button>

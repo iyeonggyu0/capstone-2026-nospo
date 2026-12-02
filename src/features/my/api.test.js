@@ -59,3 +59,34 @@ it('이메일 변경은 재인증과 인증번호 확인 후 증명을 전달한
   ])
   expect(apiClient.patch).toHaveBeenCalledWith('/v1/me/email', { emailChangeProof: 'email-proof' })
 })
+
+it('카카오 연결은 목적별 비밀번호 확인과 멱등 키를 사용한다', async () => {
+  apiClient.post.mockClear()
+  apiClient.post.mockResolvedValue({ data: { data: {} } })
+  vi.stubGlobal('window', { location: { origin: 'https://app.example' } })
+  vi.stubEnv('VITE_API_DEVELOPMENT_URL', 'https://api.example')
+  try {
+    await myApi.reauthenticate('password', 'LINK_KAKAO')
+    await myApi.startKakaoLink('reauth-proof')
+    await myApi.finishKakaoLink('link-proof', 'request-key')
+    expect(apiClient.post.mock.calls).toEqual([
+      [
+        '/v1/me/reauth/password',
+        { password: 'password', purpose: 'LINK_KAKAO' },
+        { _skipAuthRefresh: true },
+      ],
+      [
+        'https://api.example/api/v1/me/login-methods/kakao/authorization',
+        { reauthProof: 'reauth-proof' },
+      ],
+      [
+        '/v1/me/login-methods/kakao',
+        { linkProof: 'link-proof' },
+        { headers: { 'Idempotency-Key': 'request-key' } },
+      ],
+    ])
+  } finally {
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  }
+})

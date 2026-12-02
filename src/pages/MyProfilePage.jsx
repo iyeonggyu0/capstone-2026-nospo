@@ -4,9 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { InputField } from '@/components/InputField'
-import { Button } from '@/components/common-ui'
+import { ListRowsSkeleton, Button } from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
+import { saveKakaoLink } from '@/features/auth/kakaoLink'
 import { maskEmail, myApi } from '@/features/my'
 
 const mockMember = {
@@ -18,7 +19,7 @@ const mockMember = {
 
 /** 회원 정보를 조회하고 닉네임과 이메일 변경을 처리한다. */
 const MyProfilePage = () => {
-  const { search } = useLocation()
+  const { search, state } = useLocation()
   const preview = import.meta.env.DEV && new URLSearchParams(search).has('preview')
   const loggedIn = useIsLoggedIn({ persistPreview: false })
   const status = useAuth((state) => state.status)
@@ -40,11 +41,50 @@ const MyProfilePage = () => {
   const [proof, setProof] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(state?.kakaoLinked ? '카카오 계정을 연결했어요.' : '')
+  const [linking, setLinking] = useState(false)
+  const [linkPassword, setLinkPassword] = useState('')
   const profile = preview ? mockProfile : memberQuery.data
   const emailChanged = email.trim().toLowerCase() !== (profile?.email ?? '').trim().toLowerCase()
   const emailLogin = preview || profile?.loginMethods?.includes('EMAIL')
   const myPath = `${ROUTES.MY}${preview ? '?preview' : ''}`
+
+  const connectKakao = async (event) => {
+    event.preventDefault()
+    if (busy || !linkPassword) return
+    setBusy(true)
+    setError('')
+    try {
+      if (preview) {
+        setMockProfile({ ...profile, loginMethods: [...profile.loginMethods, 'KAKAO'] })
+        setLinking(false)
+        setNotice('카카오 계정을 연결했어요.')
+        return
+      }
+      if (!profile?.memberId) throw new Error('MEMBER_REQUIRED')
+      const { reauthProof } = await myApi.reauthenticate(linkPassword, 'LINK_KAKAO')
+      setLinkPassword('')
+      const { authorizationUrl } = await myApi.startKakaoLink(reauthProof)
+      const url = new URL(authorizationUrl)
+      if (
+        url.protocol !== 'https:' ||
+        url.hostname !== 'kauth.kakao.com' ||
+        url.pathname !== '/oauth/authorize'
+      )
+        throw new Error('INVALID_AUTHORIZATION_URL')
+      saveKakaoLink(profile.memberId)
+      window.location.assign(url.href)
+    } catch (failure) {
+      setError(
+        failure.response?.data?.error?.code === 'SOCIAL_ACCOUNT_ALREADY_LINKED'
+          ? '이미 연결된 카카오 계정이에요.'
+          : '카카오 연결을 시작하지 못했어요. 비밀번호와 연결 상태를 확인해 주세요.',
+      )
+    } finally {
+      setLinkPassword('')
+      setBusy(false)
+    }
+  }
 
   const beginEdit = () => {
     setNickname(profile?.nickname ?? '')
@@ -187,9 +227,7 @@ const MyProfilePage = () => {
         </div>
       </div>
       {!preview && memberQuery.isPending ? (
-        <p role="status" className="text-body text-text-secondary">
-          회원 정보를 불러오고 있어요.
-        </p>
+        <ListRowsSkeleton label="회원 정보를 불러오고 있어요" />
       ) : !preview && memberQuery.isError ? (
         <div role="alert" className="text-body text-text-secondary">
           회원 정보를 불러오지 못했어요.{' '}
@@ -349,6 +387,68 @@ const MyProfilePage = () => {
                   편집
                 </Link>
               </div>
+              <div className="flex items-center justify-between gap-3 text-body">
+                <span>카카오 계정</span>
+                {profile?.loginMethods?.includes('KAKAO') ? (
+                  <span className="text-label-sm text-text-secondary">연결됨</span>
+                ) : emailLogin ? (
+                  <button
+                    type="button"
+                    className="text-label-sm font-medium text-teal-strong"
+                    onClick={() => {
+                      setLinking(true)
+                      setError('')
+                      setNotice('')
+                    }}
+                  >
+                    연결하기
+                  </button>
+                ) : (
+                  <span className="text-label-sm text-text-secondary">
+                    연결 상태를 확인해 주세요
+                  </span>
+                )}
+              </div>
+              {linking && (
+                <form
+                  className="flex flex-col gap-3 rounded-xl bg-canvas p-4"
+                  onSubmit={connectKakao}
+                >
+                  <p className="text-label text-text-secondary">
+                    계정 보호를 위해 현재 비밀번호를 확인해요.
+                  </p>
+                  <InputField
+                    label="현재 비밀번호"
+                    type="password"
+                    autoComplete="current-password"
+                    value={linkPassword}
+                    onChange={(event) => setLinkPassword(event.target.value)}
+                    required
+                  />
+                  {error && (
+                    <p role="alert" className="text-caption text-red-error">
+                      {error}
+                    </p>
+                  )}
+                  <div className="flex gap-2">
+                    <Button
+                      text="취소"
+                      color="neutral"
+                      disabled={busy}
+                      onClick={() => {
+                        setLinking(false)
+                        setLinkPassword('')
+                        setError('')
+                      }}
+                    />
+                    <Button
+                      type="submit"
+                      text={busy ? '확인 중...' : '카카오 인증'}
+                      disabled={busy}
+                    />
+                  </div>
+                </form>
+              )}
               <p className="text-caption text-text-secondary">
                 비밀번호는 이메일 인증을 통해 재설정해요.
               </p>

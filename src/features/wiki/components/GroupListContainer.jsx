@@ -2,6 +2,7 @@ import { groupError } from '../api/wiki'
 import { useGroupList, useSubmitGroups } from '../hooks/useGroupQueries'
 import { applyWikiContext } from '../utils'
 import { GroupListScreen } from './GroupListScreen'
+import { PREVIEW_BOOK, PREVIEW_GROUP_ITEMS, PREVIEW_PERSON_COUNT } from '../previewGroups'
 
 /**
  * 도서의 단체 목록을 조회해 목록 화면에 전달하고, 새 단체 제출 요청을 처리한다.
@@ -27,16 +28,24 @@ export const GroupListContainer = ({
   onCategoryChange,
   onSubmitted,
   onLeave,
+  preview = false,
 }) => {
-  const query = useGroupList(editionId)
+  const showPreview = import.meta.env.DEV && preview
+  const query = useGroupList(editionId, { enabled: !showPreview })
   const submit = useSubmitGroups()
-  const book = applyWikiContext(query.data?.book, { position, wikiMode })
+  const book = applyWikiContext(showPreview ? PREVIEW_BOOK : query.data?.book, {
+    position,
+    wikiMode,
+  })
   // 서버가 주는 인원수는 현재 진도 이후의 구성원까지 센 값이라, 존재가 드러나지 않도록 서버 단체의 인원수는 숨긴다.
   // 새로 추가한 단체의 인원(0명)은 화면에서 직접 만든 값이라 그대로 보여준다.
-  const items = query.data?.items?.map((group) => ({ ...group, memberCount: undefined }))
+  const items = (showPreview ? PREVIEW_GROUP_ITEMS : query.data?.items)?.map((group) => ({
+    ...group,
+    memberCount: undefined,
+  }))
   let status = 'ready'
-  if (query.isPending) status = 'loading'
-  else if (query.isError) status = 'error'
+  if (!showPreview && query.isPending) status = 'loading'
+  else if (!showPreview && query.isError) status = 'error'
 
   return (
     <GroupListScreen
@@ -51,6 +60,7 @@ export const GroupListContainer = ({
       onLeave={onLeave}
       onRetry={() => query.refetch()}
       onSubmit={async ({ addedGroups, removedGroupIds }) => {
+        if (showPreview) return
         const result = await submit.mutateAsync({
           editionId,
           groups: addedGroups,
@@ -58,7 +68,7 @@ export const GroupListContainer = ({
         })
         onSubmitted?.(result)
       }}
-      personCount={query.data?.personCount}
+      personCount={showPreview ? PREVIEW_PERSON_COUNT : query.data?.personCount}
       status={status}
       submitError={submit.isError ? groupError(submit.error) : undefined}
     />

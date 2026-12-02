@@ -3,10 +3,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { BookRowSkeleton, CalendarSkeleton, PageSkeleton } from '@/components/common-ui'
+import { Header } from '@/components/layout/Header'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { homeApi } from '@/features/home'
-import { getCalendar, getCalendarDays } from '@/features/reading'
+import { getCalendar, getCalendarDays, shareCalendar } from '@/features/reading'
 
 const previewCover =
   'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTZisW5UzjFSeMfP9SjV-NeFkfHETornqEFVxEFqeyMmS6xSN6zPoWeK4M&s=10'
@@ -41,7 +43,9 @@ const ReadingPage = () => {
   const status = useAuth((state) => state.status)
   const restoreSession = useAuth((state) => state.restoreSession)
   const preview = import.meta.env.DEV && new URLSearchParams(search).has('preview')
+  const previewLoading = preview && new URLSearchParams(search).get('preview') === 'skeleton'
   const [month, setMonth] = useState(todayMonth)
+  const [shareError, setShareError] = useState('')
   const calendar = useQuery({
     queryKey: ['reading', 'calendar', month],
     queryFn: ({ signal }) => getCalendar(month, signal),
@@ -56,11 +60,7 @@ const ReadingPage = () => {
   })
 
   if (!loggedIn && (status === 'unknown' || status === 'checking'))
-    return (
-      <p className="px-5 text-body text-text-secondary" role="status">
-        로그인 상태를 확인하고 있어요.
-      </p>
-    )
+    return <PageSkeleton page="reading" />
   if (!loggedIn && status === 'error')
     return (
       <div className="space-y-3 px-5" role="alert">
@@ -84,132 +84,166 @@ const ReadingPage = () => {
   const [year, number] = month.split('-')
 
   return (
-    <div className="px-5 pt-3 pb-[130px]">
-      <div className="flex items-center justify-center gap-6">
-        <button
-          type="button"
-          aria-label="이전 달"
-          className="flex size-8 items-center justify-center text-text-secondary"
-          onClick={() => setMonth(moveMonth(month, -1))}
-        >
-          <FontAwesomeIcon icon={faChevronLeft} />
-        </button>
-        <h2 className="text-title font-bold" aria-live="polite">
-          {year}년 {Number(number)}월
-        </h2>
-        <button
-          type="button"
-          aria-label="다음 달"
-          className="flex size-8 items-center justify-center text-text-secondary disabled:text-text-muted/50"
-          disabled={month >= todayMonth()}
-          onClick={() => setMonth(moveMonth(month, 1))}
-        >
-          <FontAwesomeIcon icon={faChevronRight} />
-        </button>
-      </div>
-      <section
-        className="mt-3 rounded-xl border border-border px-3.5 py-4"
-        aria-label={`${year}년 ${Number(number)}월 독서 달력`}
+    <>
+      <Header
+        title="기록"
+        rightContent={
+          <button
+            type="button"
+            disabled={previewLoading || (!preview && (calendar.isPending || calendar.isError))}
+            onClick={async () => {
+              setShareError('')
+              try {
+                await shareCalendar(month, records)
+              } catch (error) {
+                if (error.name !== 'AbortError')
+                  setShareError('독서 기록을 공유하지 못했어요. 다시 시도해 주세요.')
+              }
+            }}
+          >
+            공유하기
+          </button>
+        }
+      />
+      <div
+        className={`px-5 pt-3 ${reading || previewLoading || (!preview && current.isPending) ? 'pb-[130px]' : 'pb-6'}`}
       >
-        <div className="grid grid-cols-7 gap-x-1 text-center text-caption text-text-secondary">
-          {['일', '월', '화', '수', '목', '금', '토'].map((day) => (
-            <span key={day}>{day}</span>
-          ))}
-        </div>
-        {!preview && calendar.isPending ? (
-          <p className="py-10 text-center text-body text-text-secondary" role="status">
-            독서 기록을 불러오고 있어요.
+        {shareError && (
+          <p role="alert" className="mb-2 text-caption text-red-error">
+            {shareError}
           </p>
-        ) : !preview && calendar.isError ? (
-          <div className="py-10 text-center text-body text-text-secondary" role="alert">
-            독서 기록을 불러오지 못했어요.{' '}
-            <button type="button" onClick={() => calendar.refetch()} className="text-teal-strong">
-              다시 시도
-            </button>
+        )}
+        <div className="flex items-center justify-center gap-6">
+          <button
+            type="button"
+            aria-label="이전 달"
+            className="flex size-8 items-center justify-center text-text-secondary"
+            onClick={() => setMonth(moveMonth(month, -1))}
+          >
+            <FontAwesomeIcon icon={faChevronLeft} />
+          </button>
+          <h2 className="text-title font-bold" aria-live="polite">
+            {year}년 {Number(number)}월
+          </h2>
+          <button
+            type="button"
+            aria-label="다음 달"
+            className="flex size-8 items-center justify-center text-text-secondary disabled:text-text-muted/50"
+            disabled={month >= todayMonth()}
+            onClick={() => setMonth(moveMonth(month, 1))}
+          >
+            <FontAwesomeIcon icon={faChevronRight} />
+          </button>
+        </div>
+        <section
+          className="mt-3 rounded-xl border border-border px-3.5 py-4"
+          aria-label={`${year}년 ${Number(number)}월 독서 달력`}
+        >
+          <div className="grid grid-cols-7 gap-x-1 text-center text-caption text-text-secondary">
+            {['일', '월', '화', '수', '목', '금', '토'].map((day) => (
+              <span key={day}>{day}</span>
+            ))}
           </div>
-        ) : (
-          <div className="mt-3 grid grid-cols-7 gap-x-1 gap-y-3">
-            {days.map((date, index) => {
-              if (!date) return <div key={`empty-${index}`} aria-hidden="true" />
-              const record = byDate.get(date)
-              const pages = record?.pages ?? 0
-              const episodes = record?.episodes ?? 0
-              const total = pages + episodes
-              return (
-                <div
-                  key={date}
-                  className="min-w-0 text-center"
-                  role="img"
-                  aria-label={`${date}, ${pages}페이지, ${episodes}화`}
-                >
-                  <div className="flex h-12 flex-col-reverse overflow-hidden rounded-lg bg-control-neutral">
-                    {pages > 0 && (
-                      <div
-                        className="w-full bg-teal-reading"
-                        style={{ height: `${(pages / total) * 100}%` }}
-                      />
-                    )}
-                    {episodes > 0 && (
-                      <div
-                        className="w-full bg-blue-reading"
-                        style={{ height: `${(episodes / total) * 100}%` }}
-                      />
-                    )}
+          {previewLoading || (!preview && calendar.isPending) ? (
+            <CalendarSkeleton count={days.length} />
+          ) : !preview && calendar.isError ? (
+            <div className="py-10 text-center text-body text-text-secondary" role="alert">
+              독서 기록을 불러오지 못했어요.{' '}
+              <button type="button" onClick={() => calendar.refetch()} className="text-teal-strong">
+                다시 시도
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-7 gap-x-1 gap-y-3">
+              {days.map((date, index) => {
+                if (!date) return <div key={`empty-${index}`} aria-hidden="true" />
+                const record = byDate.get(date)
+                const pages = record?.pages ?? 0
+                const episodes = record?.episodes ?? 0
+                const total = pages + episodes
+                return (
+                  <div
+                    key={date}
+                    className="min-w-0 text-center"
+                    role="img"
+                    aria-label={`${date}, ${pages}페이지, ${episodes}화`}
+                  >
+                    <div className="flex h-12 flex-col-reverse overflow-hidden rounded-lg bg-control-neutral">
+                      {pages > 0 && (
+                        <div
+                          className="w-full bg-teal-reading"
+                          style={{ height: `${(pages / total) * 100}%` }}
+                        />
+                      )}
+                      {episodes > 0 && (
+                        <div
+                          className="w-full bg-blue-reading"
+                          style={{ height: `${(episodes / total) * 100}%` }}
+                        />
+                      )}
+                    </div>
+                    <span className="mt-1 block text-caption text-text-secondary">
+                      {Number(date.slice(-2))}
+                    </span>
                   </div>
-                  <span className="mt-1 block text-caption text-text-secondary">
-                    {Number(date.slice(-2))}
-                  </span>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
+          )}
+          <div className="mt-4 flex justify-center gap-4 text-caption text-text-secondary">
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded-sm bg-teal-reading" />
+              페이지
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded-sm bg-blue-reading" />화
+            </span>
+            <span className="flex items-center gap-1">
+              <span className="size-2.5 rounded-sm bg-control-neutral" />
+              기록 없음
+            </span>
+          </div>
+          <p className="mt-2 text-center text-caption-sm text-text-muted">
+            색상 비율은 페이지와 화의 수치를 기준으로 표시해요.
+          </p>
+        </section>
+        {(previewLoading || (!preview && current.isPending)) && (
+          <div className="absolute right-5 bottom-[90px] left-5 z-10 bg-surface">
+            <BookRowSkeleton />
           </div>
         )}
-        <div className="mt-4 flex justify-center gap-4 text-caption text-text-secondary">
-          <span className="flex items-center gap-1">
-            <span className="size-2.5 rounded-sm bg-teal-reading" />
-            페이지
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-2.5 rounded-sm bg-blue-reading" />화
-          </span>
-          <span className="flex items-center gap-1">
-            <span className="size-2.5 rounded-sm bg-control-neutral" />
-            기록 없음
-          </span>
-        </div>
-        <p className="mt-2 text-center text-caption-sm text-text-muted">
-          색상 비율은 페이지와 화의 수치를 기준으로 표시해요.
-        </p>
-      </section>
-      {reading && (
-        <div className="absolute right-5 bottom-[90px] left-5 z-10">
-          <Link
-            to={`${ROUTES.WIKI}/${reading.book.bookId}${preview ? '?preview' : ''}`}
-            className="flex items-center gap-3 rounded-xl border border-border bg-surface p-[14px]"
-          >
-            <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
-              {reading.book.coverUrl && (
-                <img src={reading.book.coverUrl} alt="" className="size-full object-cover" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-body font-medium">{reading.book.title}</p>
-              <p className="mt-[3px] text-caption text-text-secondary">
-                {reading.currentPosition
-                  ? `${reading.currentPosition.value}${reading.currentPosition.unit === 'PAGE' ? '페이지' : '화'}에서 이어 읽기`
-                  : '이어 읽기'}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-teal-subtle px-2.5 py-2 text-label-sm font-medium text-teal-strong">
-              이어 읽기
-            </span>
-          </Link>
-        </div>
-      )}
-      {!preview && current.isError && (
-        <p className="mt-3 text-caption text-text-secondary">이어 읽을 도서를 불러오지 못했어요.</p>
-      )}
-    </div>
+        {!previewLoading && reading && (
+          <div className="absolute right-5 bottom-[90px] left-5 z-10">
+            <Link
+              to={`${ROUTES.WIKI}/${reading.book.bookId}${preview ? '?preview' : ''}`}
+              className="flex items-center gap-3 rounded-xl border border-border bg-surface p-[14px]"
+            >
+              <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
+                {reading.book.coverUrl && (
+                  <img src={reading.book.coverUrl} alt="" className="size-full object-cover" />
+                )}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-body font-medium">{reading.book.title}</p>
+                <p className="mt-[3px] text-caption text-text-secondary">
+                  {reading.currentPosition
+                    ? `${reading.currentPosition.value}${reading.currentPosition.unit === 'PAGE' ? '페이지' : '화'}에서 이어 읽기`
+                    : '이어 읽기'}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-full bg-teal-subtle px-2.5 py-2 text-label-sm font-medium text-teal-strong">
+                이어 읽기
+              </span>
+            </Link>
+          </div>
+        )}
+        {!preview && current.isError && (
+          <p className="mt-3 text-caption text-text-secondary">
+            이어 읽을 도서를 불러오지 못했어요.
+          </p>
+        )}
+      </div>
+    </>
   )
 }
 

@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
+import { BookGridSkeleton, BookRowSkeleton, PageSkeleton } from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { homeApi } from '@/features/home'
@@ -110,6 +111,7 @@ const WikiListPage = () => {
   const restoreSession = useAuth((state) => state.restoreSession)
   const preview =
     import.meta.env.DEV && (previewEnabled || new URLSearchParams(search).has('preview'))
+  const previewLoading = preview && new URLSearchParams(search).get('preview') === 'skeleton'
   const [bookType, setBookType] = useState('WEB_NOVEL')
   const [sort, setSort] = useState('RECENT_ACTIVITY')
   const [previewCount, setPreviewCount] = useState(6)
@@ -183,11 +185,7 @@ const WikiListPage = () => {
   }, [hasNext, preview, shelf.isFetchNextPageError])
 
   if (!isLoggedIn && (status === 'unknown' || status === 'checking'))
-    return (
-      <p className="px-5 text-body text-text-secondary" role="status">
-        로그인 상태를 확인하고 있어요.
-      </p>
-    )
+    return <PageSkeleton page="wiki" />
   if (!isLoggedIn && status === 'error')
     return (
       <div className="space-y-3 px-5" role="alert">
@@ -199,14 +197,18 @@ const WikiListPage = () => {
     )
   if (!isLoggedIn) return <Navigate to={ROUTES.ONBOARDING} replace />
 
-  const items = preview
-    ? previewItems.slice(0, previewCount)
-    : (shelf.data?.pages.flatMap((page) => page.items) ?? [])
-  const reading = preview ? previewCurrent : current.data?.item
+  const items = previewLoading
+    ? []
+    : preview
+      ? previewItems.slice(0, previewCount)
+      : (shelf.data?.pages.flatMap((page) => page.items) ?? [])
+  const reading = previewLoading ? null : preview ? previewCurrent : current.data?.item
   const detailPath = (id) => `${ROUTES.WIKI}/${id}${preview ? '?preview' : ''}`
 
   return (
-    <div className="px-5 pt-[22px] pb-[130px]">
+    <div
+      className={`px-5 pt-[22px] ${reading || previewLoading || (!preview && (current.isPending || current.isError)) ? 'pb-[130px]' : 'pb-6'}`}
+    >
       <div className="flex items-center justify-between">
         <div className="flex items-baseline gap-4" aria-label="도서 유형">
           {[
@@ -235,10 +237,10 @@ const WikiListPage = () => {
         </div>
         <SortMenu sort={sort} onChange={setSort} />
       </div>
-      {!preview && shelf.isPending && (
-        <p className="mt-8 text-body text-text-secondary" role="status">
-          도서를 불러오고 있어요.
-        </p>
+      {(previewLoading || (!preview && shelf.isPending)) && (
+        <div className="mt-6">
+          <BookGridSkeleton />
+        </div>
       )}
       {!preview && shelf.isError && !shelf.data && (
         <div className="mt-8 text-body text-text-secondary" role="alert">
@@ -248,7 +250,7 @@ const WikiListPage = () => {
           </button>
         </div>
       )}
-      {(preview || shelf.isSuccess) && items.length === 0 && (
+      {!previewLoading && (preview || shelf.isSuccess) && items.length === 0 && (
         <p className="mt-8 text-body text-text-secondary">서재에 등록된 도서가 없어요.</p>
       )}
       <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-[18px]">
@@ -273,7 +275,7 @@ const WikiListPage = () => {
           </Link>
         ))}
       </div>
-      {hasNext && (
+      {!previewLoading && hasNext && (
         <div ref={moreHint} className="mt-10 text-center text-caption-sm text-text-secondary">
           <button
             type="button"
@@ -292,14 +294,17 @@ const WikiListPage = () => {
           </button>
         </div>
       )}
-      {!preview && !reading && (current.isPending || current.isError) && (
+      {(previewLoading || (!preview && !reading && current.isPending)) && (
+        <div className="absolute right-5 bottom-[90px] left-5 z-10 bg-surface">
+          <BookRowSkeleton />
+        </div>
+      )}
+      {!preview && !reading && current.isError && (
         <div
           className="absolute right-5 bottom-[90px] left-5 z-10 rounded-xl border border-border bg-surface p-[14px] text-body text-text-secondary"
           role={current.isError ? 'alert' : 'status'}
         >
-          {current.isPending
-            ? '읽고 있는 책을 불러오고 있어요.'
-            : '읽고 있는 책을 불러오지 못했어요.'}
+          읽고 있는 책을 불러오지 못했어요.
           {current.isError && (
             <button
               type="button"

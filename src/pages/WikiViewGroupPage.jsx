@@ -22,7 +22,10 @@ const WikiViewGroupPage = () => {
   /** 유형 칩에서 `인물`을 고르면 읽은 도서·진도를 그대로 넘겨 인물 등록 화면으로 이동한다. */
   const handleCategoryChange = (value) => {
     if (value === 'person') {
-      navigate(getPersonRegisterPath(context.bookId), { state: editState })
+      navigate(
+        `${getPersonRegisterPath(context.bookId)}${import.meta.env.DEV && searchParams.has('preview') ? (context.bookId ? '&preview' : '?preview') : ''}`,
+        { state: editState },
+      )
     }
   }
 

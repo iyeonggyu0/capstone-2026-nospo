@@ -1,19 +1,18 @@
+import { WikiImage } from './WikiImage'
 import { Link } from 'react-router-dom'
 import chevronRightSmall from '@/assets/icons/wiki/chevron-right-small.svg'
 import { getGroupDetailPath } from '../utils'
 
 /** 단체 이미지를 보여주고, 이미지가 없으면 글자 없이 연한 빈 상자로 자리를 채운다. */
 export const GroupImage = ({ imageUrl }) => {
-  if (imageUrl) {
-    return <img className="aspect-square w-full rounded-xl object-cover" src={imageUrl} alt="" />
-  }
-
   return (
     <div
-      className="aspect-square w-full rounded-xl bg-control-neutral"
-      role="img"
-      aria-label="단체 이미지 준비 중"
-    />
+      className="aspect-square w-full overflow-hidden rounded-xl bg-control-neutral"
+      role={imageUrl ? undefined : 'img'}
+      aria-label={imageUrl ? undefined : '단체 이미지 준비 중'}
+    >
+      {imageUrl && <WikiImage className="size-full object-cover" src={imageUrl} />}
+    </div>
   )
 }
 
@@ -51,7 +50,7 @@ export const GroupCard = ({ id, name, memberCount, imageUrl, onDelete, linkState
             <Link
               className="-my-3.5 inline-flex min-h-11 items-center gap-1"
               state={linkState}
-              to={getGroupDetailPath(id, 'edit')}
+              to={`${getGroupDetailPath(id, 'edit')}${import.meta.env.DEV && String(id).startsWith('preview-') ? '&preview' : ''}`}
               aria-label={`${name} 수정하기`}
             >
               수정하기

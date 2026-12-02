@@ -8,6 +8,17 @@ const getDraftResult = (response) => ({
   etag: response.headers.etag,
 })
 
+/** 인물과 단체에 공통으로 적용되는 초안 편집 요청이다. */
+export const editWikiDraft = async ({ method, draftId, path, body, etag }) =>
+  getDraftResult(
+    await apiClient.request({
+      method,
+      url: `/v1/wiki/drafts/${draftId}/${path}`,
+      data: body,
+      headers: { 'If-Match': etag },
+    }),
+  )
+
 /** 위키 작성 또는 수정 초안을 생성하고 동시 수정 기준 ETag를 반환한다. */
 export const createWikiDraft = async ({ bookId, mode, position, wikiId, baseWikiVersion }) => {
   const response = await apiClient.post('/v1/wiki/drafts', {
@@ -99,11 +110,21 @@ export const uploadWikiDraftAsset = async ({ draftId, file, etag }) => {
   const response = await apiClient.post(`/v1/wiki/drafts/${draftId}/assets`, formData, {
     headers: {
       'If-Match': etag,
+      'Content-Type': undefined,
     },
   })
 
   return getDraftResult(response)
 }
+
+/** 인증된 사용자가 볼 수 있는 초안 이미지를 불러온다. */
+export const getWikiDraftAsset = async (assetId, signal) =>
+  (
+    await apiClient.get(`/v1/wiki/assets/${encodeURIComponent(assetId)}`, {
+      responseType: 'blob',
+      signal,
+    })
+  ).data
 
 /** 인물과 최초 프로필을 함께 추가하고 초안 ETag를 갱신한다. */
 export const createWikiCharacter = async ({ draftId, firstRevealAt, profile, etag }) => {

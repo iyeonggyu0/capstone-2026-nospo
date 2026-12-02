@@ -3,7 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { Button, ReviewTabs } from '@/components/common-ui'
+import { Button, ReviewTabs, ListRowsSkeleton, Skeleton } from '@/components/common-ui'
 import { ROUTES } from '@/constants/routes'
 import { useAuth, useIsLoggedIn } from '@/features/auth'
 import { myApi, previewBook, previewReviews, reviewDate, reviewLabels } from '@/features/my'
@@ -29,7 +29,10 @@ const WikiReviewListPage = () => {
   const loggedIn = useIsLoggedIn({ persistPreview: false })
   const status = useAuth((state) => state.status)
   const restoreSession = useAuth((state) => state.restoreSession)
-  const [selected, setSelected] = useState('all')
+  const initialStatus = new URLSearchParams(search).get('status')
+  const [selected, setSelected] = useState(
+    tabs.some((tab) => tab.value === initialStatus) ? initialStatus : 'all',
+  )
   const query = useInfiniteQuery({
     queryKey: ['wikiReviews', selected],
     queryFn: ({ pageParam, signal }) =>
@@ -61,7 +64,11 @@ const WikiReviewListPage = () => {
     ? { pending: 2, changesRequested: 1, approved: 1, rejected: 1 }
     : summary.data
   const countsByStatus = counts && {
-    all: counts.pending + counts.changesRequested + counts.approved + counts.rejected,
+    all:
+      (counts.pending ?? 0) +
+      (counts.changesRequested ?? 0) +
+      (counts.approved ?? 0) +
+      (counts.rejected ?? 0),
     PENDING: counts.pending,
     CHANGES_REQUESTED: counts.changesRequested,
     APPROVED: counts.approved,
@@ -69,7 +76,11 @@ const WikiReviewListPage = () => {
   }
 
   if (!loggedIn && (status === 'unknown' || status === 'checking'))
-    return <p className="px-5 pt-5 text-body text-text-secondary">로그인 상태를 확인하고 있어요.</p>
+    return (
+      <div className="px-5 pt-5">
+        <ListRowsSkeleton label="검수 내역을 불러오고 있어요" />
+      </div>
+    )
   if (!loggedIn && status === 'error')
     return (
       <div className="px-5 pt-5 text-body text-text-secondary">
@@ -104,11 +115,7 @@ const WikiReviewListPage = () => {
         <span>작품 · 제출일</span>
         <span>현 상태</span>
       </div>
-      {!preview && query.isPending && (
-        <p role="status" className="py-6 text-body text-text-secondary">
-          검수 내역을 불러오고 있어요.
-        </p>
-      )}
+      {!preview && query.isPending && <ListRowsSkeleton label="검수 내역을 불러오고 있어요" />}
       {!preview && query.isError && !query.data && (
         <p role="alert" className="py-6 text-body text-text-secondary">
           검수 내역을 불러오지 못했어요.{' '}
@@ -133,7 +140,11 @@ const WikiReviewListPage = () => {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-body font-medium">
                     {book?.title ??
-                      (bookQuery?.isError ? '도서 정보를 불러오지 못했어요' : '도서 정보 확인 중')}
+                      (bookQuery?.isError ? (
+                        '도서 정보를 불러오지 못했어요'
+                      ) : (
+                        <Skeleton className="h-4 w-32" />
+                      ))}
                   </p>
                   <p className="mt-1 text-caption text-text-secondary">
                     제출 {reviewDate(item.submittedAt)}

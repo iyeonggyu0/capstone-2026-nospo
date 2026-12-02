@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/common-ui'
+import { Header } from '@/components/layout/Header'
 import { ROUTES } from '@/constants/routes'
+import { invalidateSubmissionQueries } from '@/lib/query-client'
 import {
   createWikiCharacter,
   createWikiCharacterEntry,
@@ -18,9 +20,11 @@ import {
   submitWikiDraft,
   uploadWikiDraftAsset,
   WikiCharacterImagePicker,
+  ReviewProgressScreen,
 } from '@/features/wiki'
 import chevronLeft from '@/assets/icons/header/chevron-left.svg'
 import bookCoverPreview from '@/assets/images/wiki-book-cover-preview.png'
+import { previewPeopleFromResponse } from '@/features/wiki/previewWiki'
 
 const previewPeople = [
   {
@@ -200,6 +204,7 @@ const WikiRegisterPersonPage = () => {
   const location = useLocation()
   const navigate = useNavigate()
   const params = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const isPreview = import.meta.env.DEV && params.has('preview')
   const book = useMemo(() => location.state?.book ?? {}, [location.state?.book])
   const bookId = location.state?.bookId ?? params.get('bookId')
   const isAddPersonRoute = location.pathname === ROUTES.WIKI_ADD_PERSON
@@ -221,6 +226,7 @@ const WikiRegisterPersonPage = () => {
   const positionLabel = getPositionLabel(position, mode)
   const previewUrls = useRef(new Set())
   const [people, setPeople] = useState(() => {
+    if (isPreview) return previewPeopleFromResponse()
     if (isWikiCreation) return []
     return import.meta.env.DEV && !bookId ? previewPeople : []
   })
@@ -247,11 +253,12 @@ const WikiRegisterPersonPage = () => {
 
   useEffect(() => {
     const requestedPersonId = location.state?.personId
-    if (!requestedPersonId && !isCreatingPerson) {
+    if (!isPreview && !requestedPersonId && !isCreatingPerson) {
       navigate(ROUTES.WIKI_ADD_PAGE, { replace: true, state: { mode, book, bookId, position } })
     }
   }, [
     location.state?.personId,
+    isPreview,
     location.state?.createPerson,
     isCreatingPerson,
     navigate,
@@ -262,6 +269,7 @@ const WikiRegisterPersonPage = () => {
   ])
 
   useEffect(() => {
+    if (isPreview) return
     let cancelled = false
     const objectUrls = previewUrls.current
     restorePersonDraft(getPersonDraftKey(bookId, mode))
@@ -290,10 +298,11 @@ const WikiRegisterPersonPage = () => {
       objectUrls.forEach((url) => URL.revokeObjectURL(url))
       objectUrls.clear()
     }
-  }, [bookId, mode])
+  }, [bookId, mode, isPreview])
 
   useEffect(() => {
-    if (import.meta.env.VITE_WIKI_API_MODE !== 'api' || !bookId || mode !== 'UPDATE') return
+    if (isPreview || import.meta.env.VITE_WIKI_API_MODE === 'mock' || !bookId || mode !== 'UPDATE')
+      return
     let active = true
     getWikiOrganizations({ bookId, positionValue, limit: 100 })
       .then((page) => {
@@ -312,16 +321,16 @@ const WikiRegisterPersonPage = () => {
     return () => {
       active = false
     }
-  }, [bookId, positionValue, mode])
+  }, [bookId, positionValue, mode, isPreview])
 
   useEffect(() => {
-    if (!isDraftLoaded || isSubmitted) return
+    if (isPreview || !isDraftLoaded || isSubmitted) return
     storePersonDraft(getPersonDraftKey(bookId, mode), {
       position,
       positionUnit,
       people,
     }).catch(() => {})
-  }, [people, position, positionUnit, bookId, mode, isDraftLoaded, isSubmitted])
+  }, [people, position, positionUnit, bookId, mode, isDraftLoaded, isSubmitted, isPreview])
 
   const sourcePerson = people.find((person) => person.id === activePersonId)
   const activeProfile = sourcePerson?.profiles
@@ -415,6 +424,10 @@ const WikiRegisterPersonPage = () => {
     closeModal()
   }
   const discard = async () => {
+    if (isPreview) {
+      navigate(-1)
+      return
+    }
     try {
       await deletePersonDraft(
         getPersonDraftKey(bookId, mode),
@@ -426,6 +439,10 @@ const WikiRegisterPersonPage = () => {
     }
   }
   const saveDraftAndReturn = () => {
+    if (isPreview) {
+      navigate(-1)
+      return
+    }
     storePersonDraft(getPersonDraftKey(bookId, mode), {
       position,
       positionUnit,
@@ -437,6 +454,10 @@ const WikiRegisterPersonPage = () => {
       .catch((error) => setNotice(error.message || '임시 저장에 실패했어요.'))
   }
   const returnToWikiAdd = async () => {
+    if (isPreview) {
+      setActivePersonId(null)
+      return
+    }
     try {
       await storePersonDraft(getPersonDraftKey(bookId, mode), {
         position,
@@ -460,8 +481,12 @@ const WikiRegisterPersonPage = () => {
   }
 
   const submitForReview = async () => {
+    if (isPreview) {
+      setNotice('미리보기에서는 검수 제출을 하지 않아요.')
+      return
+    }
     if (isSubmitting) return
-    const mockMode = import.meta.env.VITE_WIKI_API_MODE !== 'api'
+    const mockMode = import.meta.env.DEV && import.meta.env.VITE_WIKI_API_MODE === 'mock'
     if ((!bookId && (!mockMode || !import.meta.env.DEV)) || people.length === 0) {
       setNotice('도서 정보와 인물을 확인해 주세요.')
       return
@@ -528,6 +553,7 @@ const WikiRegisterPersonPage = () => {
       })
       const draftId = created.data?.draftId ?? created.data?.id
       if (!draftId || !created.etag) throw new Error('초안 정보를 확인할 수 없어요.')
+      invalidateSubmissionQueries()
       let etag = created.etag
 
       for (const person of people) {
@@ -618,6 +644,7 @@ const WikiRegisterPersonPage = () => {
         etag,
         idempotencyKey: window.crypto.randomUUID(),
       })
+      invalidateSubmissionQueries()
       await deletePersonDraft(
         getPersonDraftKey(bookId, mode),
         people.map((person) => person.imageKey).filter(Boolean),
@@ -761,6 +788,28 @@ const WikiRegisterPersonPage = () => {
       items.map((person) => (person.id === activePerson.id ? { ...person, relations } : person)),
     )
     setIsDirty(true)
+  }
+
+  if (isSubmitted) {
+    const backTo = bookId ? `${ROUTES.WIKI}/${bookId}` : ROUTES.WIKI
+    return (
+      <div>
+        <Header showBackButton onBack={() => navigate(backTo, { replace: true })} />
+        <ReviewProgressScreen
+          backTo={backTo}
+          notice={people.some((person) => person.affiliation) ? notice : undefined}
+          review={{
+            status: 'PENDING',
+            book: {
+              title: book.title || '선택한 도서',
+              coverImageSrc: book.coverUrl,
+              accentText: `${positionValue}${positionUnitLabel}까지 읽음`,
+              captionText: '스포일러 보호 중',
+            },
+          }}
+        />
+      </div>
+    )
   }
 
   return (

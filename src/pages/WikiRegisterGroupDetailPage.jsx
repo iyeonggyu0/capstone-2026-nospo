@@ -14,11 +14,15 @@ const WikiRegisterGroupDetailPage = () => {
   return (
     <GroupDetailContainer
       editionId={context.bookId}
-      groupId={searchParams.get('groupId')}
+      groupId={
+        searchParams.get('groupId') ??
+        (import.meta.env.DEV && searchParams.has('preview') ? 'preview-g1' : null)
+      }
       mode={searchParams.get('mode')}
       onBack={() => navigate(-1)}
       onSubmitted={(result) => navigate(getReviewProgressPath(result?.proposalId))}
       position={context.position}
+      preview={searchParams.has('preview')}
       wikiMode={context.wikiMode}
     />
   )

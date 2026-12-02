@@ -5,7 +5,12 @@ const MAX_IMAGE_DIMENSION = 4096
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 
 /** 등록·수정 저장 전에 이미지를 선택해 미리보기하고 검증한다. */
-export const WikiCharacterImagePicker = ({ imageUrl = '', onFileSelected, disabled = false }) => {
+export const WikiCharacterImagePicker = ({
+  imageUrl = '',
+  onFileSelected,
+  disabled = false,
+  label = '인물',
+}) => {
   const inputRef = useRef(null)
   const localPreviewRef = useRef(null)
   const [previewUrl, setPreviewUrl] = useState(imageUrl)
@@ -75,7 +80,7 @@ export const WikiCharacterImagePicker = ({ imageUrl = '', onFileSelected, disabl
         type="file"
       />
       <button
-        aria-label="인물 이미지 선택"
+        aria-label={`${label} 이미지 선택`}
         className="relative flex size-14 items-center justify-center overflow-hidden rounded-lg bg-teal-strong text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-strong disabled:cursor-not-allowed disabled:opacity-60"
         disabled={!canSelect}
         onClick={() => inputRef.current?.click()}

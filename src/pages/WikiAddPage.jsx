@@ -24,6 +24,7 @@ const previewUpdatePeople = [
 const WikiAddPage = () => {
   const location = useLocation()
   const navigate = useNavigate()
+  const preview = import.meta.env.DEV && new URLSearchParams(location.search).has('preview')
   const book = location.state?.book ?? (import.meta.env.DEV ? { title: '애주가의 절주 일기' } : {})
   const bookId = location.state?.bookId ?? book.id
   const mode = location.state?.mode ?? 'CREATE'
@@ -45,9 +46,7 @@ const WikiAddPage = () => {
   )
   const [positionDialogOpen, setPositionDialogOpen] = useState(!location.state?.positionConfirmed)
   const [people, setPeople] = useState(() =>
-    mode === 'UPDATE' && import.meta.env.DEV && import.meta.env.VITE_WIKI_API_MODE !== 'api'
-      ? previewUpdatePeople
-      : [],
+    mode === 'UPDATE' && preview ? previewUpdatePeople : [],
   )
   const [peopleSort, setPeopleSort] = useState('AFFILIATION')
   const [tab, setTab] = useState('CHARACTER')
@@ -79,19 +78,22 @@ const WikiAddPage = () => {
   }, [bookId, mode])
 
   const goRegister = (personId, createPerson = false) =>
-    navigate(mode === 'CREATE' ? ROUTES.WIKI_ADD_PERSON : ROUTES.WIKI_REGISTER_PERSON, {
-      state: {
-        mode,
-        book,
-        bookId,
-        position,
-        personId,
-        createPerson,
-        wikiId,
-        baseWikiVersion,
-        positionConfirmed: true,
+    navigate(
+      `${mode === 'CREATE' ? ROUTES.WIKI_ADD_PERSON : ROUTES.WIKI_REGISTER_PERSON}${preview ? '?preview' : ''}`,
+      {
+        state: {
+          mode,
+          book,
+          bookId,
+          position,
+          personId,
+          createPerson,
+          wikiId,
+          baseWikiVersion,
+          positionConfirmed: true,
+        },
       },
-    })
+    )
 
   const title = useMemo(() => book.title || '선택한 도서', [book.title])
   const sortedPeople = useMemo(() => {
@@ -253,9 +255,27 @@ const WikiAddPage = () => {
             </button>
           </>
         ) : tab === 'GROUP' ? (
-          <div className="min-h-[360px]" role="tabpanel" aria-label="단체 추가 화면 예정" />
+          <div className="py-8 text-body text-text-secondary" role="tabpanel">
+            {preview ? (
+              <button
+                className="text-teal-strong"
+                onClick={() =>
+                  navigate(`${ROUTES.WIKI_REGISTER_GROUP}?preview`, {
+                    state: { mode, book, bookId, position, wikiId, baseWikiVersion },
+                  })
+                }
+                type="button"
+              >
+                단체 편집 미리보기
+              </button>
+            ) : (
+              '단체 편집은 현재 서버 연동을 준비하고 있어요.'
+            )}
+          </div>
         ) : (
-          <div className="min-h-[360px]" role="tabpanel" aria-label="관계도 추가 화면 예정" />
+          <div className="py-8 text-body text-text-secondary" role="tabpanel">
+            관계도 편집은 준비 중이에요.
+          </div>
         )}
       </main>
       {positionDialogOpen && (

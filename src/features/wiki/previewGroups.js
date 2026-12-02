@@ -1,4 +1,5 @@
 import bookCover from '@/assets/images/wiki/book-cover.png'
+import { previewGroupResponse } from './previewWiki'
 
 // 개발 중 위키 내용(보기) 화면을 눈으로 확인하기 위한 샘플이다. 서버나 모의 API 데이터에는 섞이지 않는다.
 // 이름은 모두 예시이며, 개발 모드에서 주소에 `preview`가 있을 때만 쓴다.
@@ -20,26 +21,28 @@ export const PREVIEW_BOOK = {
 /** 샘플 단체 상세다. 40화에 나오는 인물과 행적은 진도 때문에 숨겨지는지 확인하는 용도다. */
 export const PREVIEW_GROUP_DETAILS = {
   'preview-g1': {
-    id: 'preview-g1',
-    name: '그리핀도르',
+    id: previewGroupResponse.entityId,
+    name: previewGroupResponse.name,
+    imageUrl: previewGroupResponse.imageUrl,
     scale: '중',
     memberCount: 4,
     members: [
-      { id: 'p1', name: '이영규', unlockEpisode: 1 },
-      { id: 'p2', name: '배서현', unlockEpisode: 3 },
-      { id: 'p3', name: '김민솔', unlockEpisode: 7 },
+      ...previewGroupResponse.members.map(({ from }, index) => ({
+        id: from.id,
+        name: from.name,
+        unlockEpisode: [1, 3, 7][index],
+      })),
       { id: 'p9', name: '미래에 나오는 인물', unlockEpisode: 40 },
     ],
     relations: {
       friendly: [{ id: 'preview-g2', name: '래번클로', scale: '소', memberCount: 1 }],
       hostile: [{ id: 'preview-g3', name: '슬리데린', scale: '소', memberCount: 1 }],
     },
-    milestones: [
-      { id: 'm1', content: '첫 출항', unlockEpisode: 4 },
-      { id: 'm2', content: '낡은 지도를 발견', unlockEpisode: 7 },
-      { id: 'm3', content: '폭풍을 피해 항로를 제안', unlockEpisode: 12 },
-      { id: 'm4', content: '아직 모르는 미래 행적', unlockEpisode: 40 },
-    ],
+    milestones: previewGroupResponse.entries.map((entry) => ({
+      id: entry.entryId,
+      content: entry.content,
+      unlockEpisode: entry.revealAt.value,
+    })),
   },
   'preview-g2': {
     id: 'preview-g2',

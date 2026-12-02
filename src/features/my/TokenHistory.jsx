@@ -1,6 +1,6 @@
 import { faCircle, faCirclePlus, faUser } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { Button } from '@/components/common-ui'
+import { Button, Skeleton, SkeletonGroup, ListRowsSkeleton } from '@/components/common-ui'
 import { maskEmail } from './maskEmail'
 
 /** AI 토큰 가용 잔액과 거래 이력을 표시한다. */
@@ -16,7 +16,10 @@ export const TokenHistory = ({ profile, balance, member, credits, list, items, p
       </div>
       <div className="min-w-0">
         {!preview && member.isPending ? (
-          <p className="text-body text-text-secondary">회원 정보를 불러오고 있어요.</p>
+          <SkeletonGroup label="회원 정보를 불러오고 있어요" className="space-y-2">
+            <Skeleton className="h-5 w-28" />
+            <Skeleton className="h-3 w-36" />
+          </SkeletonGroup>
         ) : !preview && member.isError ? (
           <button
             type="button"
@@ -42,9 +45,9 @@ export const TokenHistory = ({ profile, balance, member, credits, list, items, p
         사용 가능한 토큰
       </p>
       {!preview && credits.isPending ? (
-        <p role="status" className="text-body">
-          불러오는 중
-        </p>
+        <SkeletonGroup label="토큰 잔액을 불러오고 있어요">
+          <Skeleton className="h-10 w-20" />
+        </SkeletonGroup>
       ) : !preview && credits.isError ? (
         <button
           type="button"
@@ -67,11 +70,7 @@ export const TokenHistory = ({ profile, balance, member, credits, list, items, p
         </h3>
         <span className="text-label-sm text-teal-strong">전체</span>
       </div>
-      {!preview && list.isPending && (
-        <p className="mt-4 text-body text-text-secondary" role="status">
-          내역을 불러오고 있어요.
-        </p>
-      )}
+      {!preview && list.isPending && <ListRowsSkeleton label="토큰 내역을 불러오고 있어요" />}
       {!preview && list.isError && !list.data && (
         <p className="mt-4 text-body text-text-secondary" role="alert">
           내역을 불러오지 못했어요.{' '}

@@ -10,6 +10,32 @@ afterEach(() => {
 })
 
 describe('인증 API', () => {
+  it('카카오 교환과 가입은 서버 계약과 멱등 키를 전달한다', async () => {
+    vi.stubEnv('DEV', false)
+    const { apiClient } = await import('@/lib/api-client')
+    apiClient.request.mockResolvedValue({ data: { data: { result: 'SIGNUP_REQUIRED' } } })
+    const { authApi } = await import('./auth')
+    await authApi.kakaoExchange('code')
+    await authApi.kakaoExchange('link-code', true)
+    await authApi.kakaoContext('proof')
+    await authApi.kakaoSignup({ signupProof: 'proof', consents: [] }, 'key')
+    expect(apiClient.request.mock.calls.map(([config]) => config)).toEqual([
+      {
+        method: 'post',
+        url: '/v1/auth/kakao/exchange',
+        data: { exchangeCode: 'code' },
+        headers: { Authorization: null },
+      },
+      { method: 'post', url: '/v1/auth/kakao/exchange', data: { exchangeCode: 'link-code' } },
+      { method: 'post', url: '/v1/auth/signup/kakao/context', data: { signupProof: 'proof' } },
+      {
+        method: 'post',
+        url: '/v1/auth/signup/kakao',
+        data: { signupProof: 'proof', consents: [] },
+        headers: { 'Idempotency-Key': 'key' },
+      },
+    ])
+  })
   it('비밀번호 재설정 요청과 본문 없는 완료 응답을 처리한다', async () => {
     vi.stubEnv('DEV', false)
     const { apiClient } = await import('@/lib/api-client')
@@ -70,6 +96,30 @@ describe('인증 API', () => {
       url: '/v1/auth/signup/email-verifications/confirm',
       data: { token: 'link-token' },
     })
+  })
+
+  it('이메일 링크의 해시 토큰은 인증 성공 후에만 제거한다', async () => {
+    vi.stubEnv('DEV', false)
+    const replaceState = vi.fn()
+    vi.stubGlobal('window', {
+      location: {
+        href: 'https://example.com/auth/email-confirm?from=mail#token=link-token&source=email',
+      },
+      history: { state: null, replaceState },
+    })
+    const { apiClient } = await import('@/lib/api-client')
+    apiClient.request
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ data: { data: {} } })
+    const { confirmSignupEmail } = await import('./auth')
+    await expect(confirmSignupEmail('link-token')).rejects.toThrow('network')
+    expect(replaceState).not.toHaveBeenCalled()
+    await confirmSignupEmail('link-token')
+    expect(replaceState).toHaveBeenCalledWith(
+      null,
+      '',
+      '/auth/email-confirm?from=mail#source=email',
+    )
   })
 
   it('명세에 맞는 가입 요청과 중복 방지 키를 전달한다', async () => {
