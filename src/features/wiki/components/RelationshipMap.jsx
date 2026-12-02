@@ -12,6 +12,7 @@ import {
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force'
 import '@xyflow/react/dist/style.css'
 import relationshipImage from '@/assets/images/relationship-img.png'
+import { invalidateCreditQueries } from '@/lib/query-client'
 import { createRelationship, getRelationshipHistory, getRelationshipJob } from '../api/relationship'
 import { getWikiEntities } from '../api'
 import { WikiImage } from './WikiImage'
@@ -210,7 +211,12 @@ export const RelationshipMap = ({ bookId, position, preview = false, wikiVersion
   }
   const job = useQuery({
     queryKey: ['wiki', 'relationship-job', jobId],
-    queryFn: ({ signal }) => getRelationshipJob(jobId, signal),
+    queryFn: async ({ signal }) => {
+      const result = await getRelationshipJob(jobId, signal)
+      if (['SUCCEEDED', 'COMPLETED', 'FAILED', 'CANCELLED'].includes(result.status))
+        invalidateCreditQueries()
+      return result
+    },
     enabled: !!jobId && !preview,
     retry: false,
     refetchInterval: (query) =>
@@ -248,6 +254,7 @@ export const RelationshipMap = ({ bookId, position, preview = false, wikiVersion
     setSubmitting(true)
     try {
       const accepted = await createRelationship(body, request.current.key)
+      invalidateCreditQueries()
       if (!accepted.jobId) throw new Error('INVALID_JOB')
       setJobId(accepted.jobId)
     } catch (error) {

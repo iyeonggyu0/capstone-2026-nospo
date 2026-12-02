@@ -21,7 +21,7 @@ const relationLabels = {
 }
 
 /** 현재 읽기 지점에서 공개된 인물 프로필과 항목을 보여준다. */
-export const WikiPersonDetail = ({ entity, position }) => {
+export const WikiPersonDetail = ({ entity, position, characters = [] }) => {
   const [tab, setTab] = useState('EVENT')
   const [showAbilities, setShowAbilities] = useState(true)
   const isVisible = (point) => point?.value == null || point.value <= position.value
@@ -64,7 +64,7 @@ export const WikiPersonDetail = ({ entity, position }) => {
       </div>
       <div className="mt-3 rounded-lg border border-border p-3">
         <div className="flex items-center gap-3.5">
-          <div className="h-[54px] w-14 shrink-0 overflow-hidden rounded-lg bg-teal-strong">
+          <div className="size-16 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
             {entity.imageUrl && (
               <WikiImage src={entity.imageUrl} className="size-full object-cover" />
             )}
@@ -134,11 +134,16 @@ export const WikiPersonDetail = ({ entity, position }) => {
                   {items.map((relation) => {
                     const other =
                       relation.from?.id === entity.entityId ? relation.to : relation.from
+                    const imageUrl =
+                      other?.imageUrl ||
+                      characters.find(
+                        (character) => character.entityId === other?.id && character.imageUrl,
+                      )?.imageUrl
                     return (
-                      <li key={relation.relationId} className="flex min-h-16 items-center gap-3">
-                        <span className="size-10 shrink-0 overflow-hidden rounded-full bg-teal-strong">
-                          {other?.imageUrl && (
-                            <WikiImage src={other.imageUrl} className="size-full object-cover" />
+                      <li key={relation.relationId} className="flex min-h-20 items-center gap-3">
+                        <span className="size-15 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
+                          {imageUrl && (
+                            <WikiImage src={imageUrl} className="size-full object-cover" />
                           )}
                         </span>
                         <span className="min-w-0">

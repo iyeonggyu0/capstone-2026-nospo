@@ -7,7 +7,11 @@ import { Header } from '@/components/layout/Header'
 import { ReadingPositionDialog } from '@/features/wiki/components/ReadingPositionDialog'
 import { WikiPersonDetail } from '@/features/wiki/components/WikiPersonDetail'
 import { ROUTES } from '@/constants/routes'
-import { invalidateReadingQueries, invalidateSubmissionQueries } from '@/lib/query-client'
+import {
+  invalidateCreditQueries,
+  invalidateReadingQueries,
+  invalidateSubmissionQueries,
+} from '@/lib/query-client'
 import {
   createWikiDraft,
   getBookWiki,
@@ -175,16 +179,16 @@ const WikiDetailPage = () => {
         if (page.hasNext && !cursor) throw new Error('INVALID_CHARACTER_CURSOR')
       } while (cursor)
       return Promise.all(
-        all.map(async (item) => ({
-          ...item,
-          ...(await getWikiEntity({
+        all.map(async (item) => {
+          const detail = await getWikiEntity({
             bookId,
             kind: 'characters',
             entityId: item.entityId,
             positionValue: position.value,
             signal,
-          })),
-        })),
+          })
+          return { ...item, ...detail, imageUrl: detail.imageUrl || item.imageUrl }
+        }),
       )
     },
     enabled:
@@ -231,7 +235,30 @@ const WikiDetailPage = () => {
       : (list.data?.pages.flatMap((page) => page.items ?? []) ?? [])
           .slice()
           .sort((a, b) => (a.name ?? '').localeCompare(b.name ?? '', 'ko'))
-  const entity = preview ? samples[kind] : detail.data
+  const cachedItems = (type) =>
+    queryClient
+      .getQueryData([
+        'wiki',
+        'entities',
+        bookId,
+        type,
+        position?.unit,
+        position?.value,
+        wiki.data?.version,
+      ])
+      ?.pages.flatMap((page) => page.items ?? []) ?? []
+  const characters = [...(ranked.data ?? []), ...cachedItems('characters')]
+  const organizations = cachedItems('organizations')
+  const summary = (kind === 'characters' ? characters : organizations).find(
+    (item) => item.entityId === selected,
+  )
+  const entity = preview
+    ? samples[kind]
+    : detail.data && {
+        ...summary,
+        ...detail.data,
+        imageUrl: detail.data.imageUrl || summary?.imageUrl,
+      }
   const unit = position?.unit === 'PAGE' ? '페이지' : '화'
   const metadata = wiki.data && typeof wiki.data === 'object' ? wiki.data : null
   const isMissing = metadata?.exists === false
@@ -282,8 +309,8 @@ const WikiDetailPage = () => {
     try {
       if (preview) setPreviewPosition({ ...position, value })
       else {
-        await updateShelfProgress(bookId, { ...position, value })
-        invalidateReadingQueries(bookId)
+        const changed = await updateShelfProgress(bookId, { ...position, value })
+        if (changed || value !== position.value) invalidateReadingQueries(bookId)
       }
       setConfirmed(true)
       setPositionInput(null)
@@ -337,6 +364,7 @@ const WikiDetailPage = () => {
     try {
       if (!pending.accepted) {
         const accepted = await askWikiQuestion(pending.body, pending.key)
+        invalidateCreditQueries()
         if (generation !== chatGeneration.current) return
         pending.accepted = accepted
         setConversationId(accepted.conversationId)
@@ -352,6 +380,12 @@ const WikiDetailPage = () => {
       let result
       for (let i = 0; i < 60; i++) {
         result = await getWikiQuestion(pending.accepted.questionId)
+        if (
+          result.answer ||
+          result.error ||
+          ['FAILED', 'COMPLETED', 'SUCCEEDED'].includes(result.status)
+        )
+          invalidateCreditQueries()
         if (generation !== chatGeneration.current) return
         if (
           result.answer ||
@@ -484,9 +518,20 @@ const WikiDetailPage = () => {
             {entity &&
               position &&
               (kind === 'characters' ? (
-                <WikiPersonDetail key={selected} entity={entity} position={position} />
+                <WikiPersonDetail
+                  key={selected}
+                  entity={entity}
+                  position={position}
+                  characters={characters}
+                />
               ) : (
-                <WikiOrganizationDetail key={selected} entity={entity} position={position} />
+                <WikiOrganizationDetail
+                  key={selected}
+                  entity={entity}
+                  position={position}
+                  characters={characters}
+                  organizations={organizations}
+                />
               ))}
           </section>
         ) : (
@@ -619,7 +664,7 @@ const WikiDetailPage = () => {
                             </>
                           ) : (
                             <>
-                              <span className="size-10 overflow-hidden rounded-full bg-teal-subtle">
+                              <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
                                 {item.imageUrl && (
                                   <WikiImage
                                     className="size-full object-cover"

@@ -1,6 +1,7 @@
 import { WikiImage } from './WikiImage'
 import { useState } from 'react'
 import { DetailTabs } from '@/components/common-ui'
+import { isOrganizationRelation } from './organizationRelations'
 
 const options = [
   { value: 'members', label: '구성원' },
@@ -21,13 +22,20 @@ const labels = {
 }
 
 /** 공개 단체 상세를 읽은 지점에 맞춰 표시한다. */
-export const WikiOrganizationDetail = ({ entity, position }) => {
+export const WikiOrganizationDetail = ({
+  entity,
+  position,
+  characters = [],
+  organizations = [],
+}) => {
   const [tab, setTab] = useState('members')
   const visible = (point) => point?.value == null || point.value <= position.value
   const positionText = (point) =>
     point?.value == null ? '' : `${point.value}${point.unit === 'PAGE' ? '페이지' : '화'}`
   const members = (entity.members ?? []).filter((item) => visible(item.revealAt))
-  const relations = (entity.relations ?? []).filter((item) => visible(item.revealAt))
+  const relations = (entity.relations ?? []).filter(
+    (item) => visible(item.revealAt) && isOrganizationRelation(item, entity.entityId),
+  )
   const events = (entity.entries ?? [])
     .filter((item) => item.type === 'EVENT' && visible(item.revealAt))
     .slice()
@@ -76,11 +84,15 @@ export const WikiOrganizationDetail = ({ entity, position }) => {
               <ul className="mt-3">
                 {members.map((item) => {
                   const person = otherEndpoint(item)
+                  const imageUrl =
+                    person?.imageUrl ||
+                    characters.find((entry) => entry.entityId === person?.id && entry.imageUrl)
+                      ?.imageUrl
                   return (
                     <li key={item.relationId} className="flex min-h-[72px] items-center gap-3">
-                      <span className="size-10 shrink-0 overflow-hidden rounded-full bg-teal-strong">
-                        {person?.imageUrl && (
-                          <WikiImage className="size-full object-cover" src={person.imageUrl} />
+                      <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
+                        {imageUrl && (
+                          <WikiImage className="size-full object-cover" src={imageUrl} />
                         )}
                       </span>
                       <span className="min-w-0">
@@ -109,11 +121,16 @@ export const WikiOrganizationDetail = ({ entity, position }) => {
                   <ul className="mt-2 border-l border-border pl-3">
                     {items.map((item) => {
                       const other = otherEndpoint(item)
+                      const imageUrl =
+                        other?.imageUrl ||
+                        organizations.find(
+                          (entry) => entry.entityId === other?.id && entry.imageUrl,
+                        )?.imageUrl
                       return (
-                        <li key={item.relationId} className="flex min-h-24 items-center gap-3">
-                          <span className="size-20 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
-                            {other?.imageUrl && (
-                              <WikiImage className="size-full object-cover" src={other.imageUrl} />
+                        <li key={item.relationId} className="flex min-h-20 items-center gap-3">
+                          <span className="size-15 shrink-0 overflow-hidden rounded-lg bg-control-neutral">
+                            {imageUrl && (
+                              <WikiImage className="size-full object-cover" src={imageUrl} />
                             )}
                           </span>
                           <span className="min-w-0">

@@ -35,6 +35,15 @@ export const invalidateReadingQueries = (bookId) => {
     void queryClient.invalidateQueries({ queryKey })
 }
 
+/** AI 토큰 잔액과 거래 내역을 최신 상태로 갱신한다. */
+export const invalidateCreditQueries = () => {
+  for (const queryKey of [
+    ['my', 'credits'],
+    ['my', 'transactions'],
+  ])
+    void queryClient.invalidateQueries({ queryKey })
+}
+
 /** 초안과 검수 내역의 변경을 관련 목록에 반영한다. */
 export const invalidateSubmissionQueries = () => {
   for (const queryKey of [

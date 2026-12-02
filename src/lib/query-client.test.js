@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { invalidateReadingQueries, invalidateSubmissionQueries, queryClient } from './query-client'
+import {
+  invalidateCreditQueries,
+  invalidateReadingQueries,
+  invalidateSubmissionQueries,
+  queryClient,
+} from './query-client'
 
 afterEach(() => {
   queryClient.clear()
@@ -28,6 +33,19 @@ it('진도와 검수 변경 시 관련 캐시를 무효화한다', () => {
   invalidateReadingQueries('book')
   invalidateSubmissionQueries()
   keys.forEach((key) => expect(queryClient.getQueryState(key).isInvalidated).toBe(true))
+})
+
+it('토큰 변경 시 잔액과 거래 내역만 무효화한다', () => {
+  const keys = [
+    ['my', 'credits'],
+    ['my', 'transactions'],
+    ['my', 'member'],
+  ]
+  keys.forEach((key) => queryClient.setQueryData(key, {}))
+  invalidateCreditQueries()
+  expect(queryClient.getQueryState(keys[0]).isInvalidated).toBe(true)
+  expect(queryClient.getQueryState(keys[1]).isInvalidated).toBe(true)
+  expect(queryClient.getQueryState(keys[2]).isInvalidated).toBe(false)
 })
 
 it('공개 위키는 30분간 재사용하고 진도 또는 버전이 달라지면 새로 조회한다', async () => {

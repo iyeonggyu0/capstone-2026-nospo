@@ -44,7 +44,7 @@ export const findShelfBook = async (book) => {
   return exact ?? (matches.length === 1 ? matches[0] : null)
 }
 
-/** 현재 버전을 확인한 뒤 서재 독서 진도를 갱신한다. */
+/** 현재 버전을 확인해 진도를 갱신하고 실제 변경 여부를 반환한다. */
 export const updateShelfProgress = async (bookId, position) => {
   const url = `/v1/me/shelf/${encodeURIComponent(bookId)}/progress`
   const current = await apiClient.get(url)
@@ -53,10 +53,9 @@ export const updateShelfProgress = async (bookId, position) => {
     current.data?.data?.currentPosition?.unit === position.unit &&
     current.data.data.currentPosition.value === position.value
   )
-    return current.data.data
-  return (
-    await apiClient.patch(url, { position }, { headers: { 'If-Match': current.headers.etag } })
-  ).data.data
+    return false
+  await apiClient.patch(url, { position }, { headers: { 'If-Match': current.headers.etag } })
+  return true
 }
 
 export const getConversations = async (bookId) =>

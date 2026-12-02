@@ -80,7 +80,7 @@ it('진도 변경은 조회한 ETag를 그대로 보내고 없으면 수정하�
   apiClient.patch.mockResolvedValueOnce({
     data: { data: { currentPosition: { unit: 'PAGE', value: 100 } } },
   })
-  await updateShelfProgress('book', { unit: 'PAGE', value: 100 })
+  expect(await updateShelfProgress('book', { unit: 'PAGE', value: 100 })).toBe(true)
   expect(apiClient.patch).toHaveBeenCalledWith(
     '/v1/me/shelf/book/progress',
     { position: { unit: 'PAGE', value: 100 } },
@@ -99,7 +99,7 @@ it('읽기 지점이 이미 같으면 진도 수정 요청을 보내지 않는�
   apiClient.patch.mockReset()
   const progress = { currentPosition: { unit: 'PAGE', value: 100 } }
   apiClient.get.mockResolvedValueOnce({ headers: { etag: '"v2"' }, data: { data: progress } })
-  expect(await updateShelfProgress('book', { unit: 'PAGE', value: 100 })).toEqual(progress)
+  expect(await updateShelfProgress('book', { unit: 'PAGE', value: 100 })).toBe(false)
   expect(apiClient.patch).not.toHaveBeenCalled()
 })
 
