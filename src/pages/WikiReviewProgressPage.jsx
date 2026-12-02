@@ -68,9 +68,10 @@ const WikiReviewProgressPage = () => {
     { title: '제출', description: '입력한 위키 내용과 해금 시점이 접수되었어요.', completed: true },
     {
       title: '검수',
-      description:
-        done || needsChanges
-          ? '검수 의견을 반영해 한 항목을 수정해 주세요.'
+      description: needsChanges
+        ? '검수 의견을 반영해 한 항목을 수정해 주세요.'
+        : done
+          ? '제출한 내용의 검수가 완료되었어요.'
           : '제출한 내용을 검토해요.',
       completed: done,
       current: !done,
@@ -80,7 +81,9 @@ const WikiReviewProgressPage = () => {
       description:
         review?.status === 'REJECTED'
           ? '검수 결과가 반려되었어요.'
-          : '수정본이 승인되면 위키에 안전하게 반영됩니다.',
+          : review?.status === 'APPROVED'
+            ? '검수 결과가 승인되었어요.'
+            : '수정본이 승인되면 위키에 안전하게 반영됩니다.',
       completed: done,
       current: done,
     },
@@ -151,7 +154,7 @@ const WikiReviewProgressPage = () => {
                       className="text-caption"
                     />
                   </span>
-                  {(index < steps.length - 1 || done) && (
+                  {index < steps.length - 1 && (
                     <span
                       className={`min-h-12 w-px flex-1 ${step.completed ? 'bg-teal-selected' : 'bg-border'}`}
                     />

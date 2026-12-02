@@ -24,7 +24,8 @@ const relationLabels = {
 export const WikiPersonDetail = ({ entity, position, characters = [] }) => {
   const [tab, setTab] = useState('EVENT')
   const [showAbilities, setShowAbilities] = useState(true)
-  const isVisible = (point) => point?.value == null || point.value <= position.value
+  const isVisible = (point) =>
+    point?.value == null || (point.unit === position.unit && point.value <= position.value)
   const profiles = (entity.profiles ?? [])
     .filter((profile) => isVisible(profile.revealAt))
     .slice()

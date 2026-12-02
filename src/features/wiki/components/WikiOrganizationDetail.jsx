@@ -29,7 +29,8 @@ export const WikiOrganizationDetail = ({
   organizations = [],
 }) => {
   const [tab, setTab] = useState('members')
-  const visible = (point) => point?.value == null || point.value <= position.value
+  const visible = (point) =>
+    point?.value == null || (point.unit === position.unit && point.value <= position.value)
   const positionText = (point) =>
     point?.value == null ? '' : `${point.value}${point.unit === 'PAGE' ? '페이지' : '화'}`
   const members = (entity.members ?? []).filter((item) => visible(item.revealAt))
