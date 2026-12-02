@@ -117,7 +117,34 @@
 }
 .wiki-chat-message.is-assistant {
   align-self: flex-start;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.6;
   background: var(--color-teal-subtle);
+}
+.wiki-chat-answer {
+  white-space: normal;
+}
+.wiki-chat-answer p + p {
+  margin-top: 8px;
+}
+.wiki-chat-answer .wiki-chat-answer-heading {
+  margin-top: 14px;
+  font-weight: 700;
+  color: var(--color-teal-strong);
+}
+.wiki-chat-answer .wiki-chat-answer-heading:first-child {
+  margin-top: 0;
+}
+.wiki-chat-answer .wiki-chat-answer-item {
+  padding-left: 12px;
+  position: relative;
+}
+.wiki-chat-answer-item::before {
+  position: absolute;
+  left: 1px;
+  content: '•';
+  color: var(--color-teal-strong);
 }
 .wiki-chat-message.is-error {
   align-self: flex-start;
